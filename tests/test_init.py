@@ -155,9 +155,12 @@ async def test_an_older_list_version_goes_through_the_whole_list_again(
             ArchiveData(receipts=(receipts[0],), started=datetime(2026, 1, 1).astimezone(), history_done="12")
         ),
     }
+    mock_client.async_receipt.reset_mock()
     entry = await setup(hass, make_entry())
     coordinator = entry.runtime_data.accounts[next(iter(entry.subentries))].receipts
     assert {r.id for r in coordinator.archived.receipts} == {r.id for r in receipts}
+    # The one read before is read again too: an older version may have read it the wrong way
+    assert receipts[0].id in [call.args[0] for call in mock_client.async_receipt.await_args_list]
 
 
 async def test_a_connection_error_keeps_what_was_read(hass: HomeAssistant, mock_client: Any) -> None:

@@ -25,7 +25,7 @@ class ArchiveData:
     pending: tuple[ReceiptSummary, ...] = ()
     # When the account was added: without history, receipts from then on are read
     started: datetime | None = None
-    # The history choice and list version ("12/v2") of which the whole receipt list was gone through
+    # The history choice and list version ("12/v3") of which the whole receipt list was gone through
     history_done: str | None = None
     # Categories the user set, by product key
     overrides: dict[str, str] = field(default_factory=dict)
@@ -116,6 +116,12 @@ def with_pending(data: ArchiveData, found: list[ReceiptSummary]) -> ArchiveData:
     known = data.known_ids
     queued = {summary.id: summary for summary in data.pending}
     queued.update((summary.id, summary) for summary in found if summary.id not in known)
+    return replace(data, pending=_newest_first(queued))
+
+
+def with_all_queued(data: ArchiveData, found: list[ReceiptSummary]) -> ArchiveData:
+    """The archive with every receipt of the list queued to be read again. What was read stays until it is."""
+    queued = {summary.id: summary for summary in (*data.pending, *found)}
     return replace(data, pending=_newest_first(queued))
 
 

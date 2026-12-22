@@ -1,11 +1,13 @@
 """Shopping habits and the shopping advice that follows from them. Pure: receipts and offers in, advice out.
 
 A habit is a product bought on several days. Its usual interval is the median number of days between purchases, so one
-skipped week does not change it. A habit is regular when those intervals hardly vary (weekly eggs), and it belongs to
-a bonus buyer when it is almost only bought with a discount (eggs only when they are in the bonus).
+skipped week does not change it. A habit is regular when most intervals are close to the usual one (weekly eggs, with
+a holiday in between), and it belongs to a bonus buyer when it is almost only bought with a discount (eggs only when
+they are in the bonus).
 
 The advice then has four reasons to put a product on the list:
-- due: a regular habit whose interval has (nearly) passed;
+- due: a regular habit, bought at least every few weeks, whose interval has (nearly) passed, and not so long ago
+  that it seems to have stopped;
 - bonus: a product of a bonus buyer that is in the bonus now (an offer names it, or AH says the product is);
 - stock up: a habit that is due within a week and is in the bonus now, so buy it while it is cheap;
 - bonus box: an offer the user activated in their personal Bonus Box.
@@ -17,16 +19,18 @@ from collections import defaultdict
 from dataclasses import dataclass
 from datetime import date, timedelta
 from itertools import pairwise
-from statistics import mean, median, pstdev
+from statistics import median
 
 from .categories import DEPOSIT, CategoryIndex, categorize, find_product
 from .const import (
     ADVICE_LIMIT,
     BONUS_BUYER_MIN_SHARE,
     DUE_SHARE,
+    HABIT_DUE_GRACE_DAYS,
+    HABIT_DUE_MAX_INTERVAL_DAYS,
     HABIT_LAPSED_INTERVALS,
     HABIT_MIN_PURCHASES,
-    HABIT_REGULARITY_MAX_CV,
+    HABIT_REGULAR_SHARE,
     STOCK_UP_DAYS,
 )
 from .models import Product, Promotion, Receipt
@@ -127,7 +131,7 @@ def _habit(key: str, days: list[_Day], index: CategoryIndex) -> Habit | None:
     interval = float(median(intervals))
     if interval <= 0:
         return None
-    spread = pstdev(intervals) / mean(intervals)
+    usual = sum(1 for days_between in intervals if interval / 2 <= days_between <= interval * 2) / len(intervals)
     last = days[-1]
     quantities = [day.quantity for day in days]
     unit_prices = [day.amount / day.quantity for day in days if day.quantity > 0]
@@ -137,7 +141,7 @@ def _habit(key: str, days: list[_Day], index: CategoryIndex) -> Habit | None:
         category=categorize(last.name, index),
         times_bought=len(days),
         interval_days=interval,
-        regular=spread <= HABIT_REGULARITY_MAX_CV,
+        regular=usual >= HABIT_REGULAR_SHARE,
         last_bought=last.day,
         next_due=last.day + timedelta(days=round(interval)),
         bonus_share=round(sum(1 for day in days if day.discounted) / len(days), 2),
@@ -175,7 +179,13 @@ def _habit_advice(habit: Habit, promotions: tuple[Promotion, ...], today: date) 
     promotion = matching_promotion(habit.name, promotions)
     in_bonus = promotion is not None or bool(habit.product and habit.product.in_bonus)
     days_left = (habit.next_due - today).days
-    due = habit.regular and (today - habit.last_bought).days >= habit.interval_days * DUE_SHARE
+    since = (today - habit.last_bought).days
+    due = (
+        habit.regular
+        and habit.interval_days <= HABIT_DUE_MAX_INTERVAL_DAYS
+        and since >= habit.interval_days * DUE_SHARE
+        and -days_left <= max(habit.interval_days, HABIT_DUE_GRACE_DAYS)
+    )
     if habit.bonus_buyer:
         reason = REASON_BONUS if in_bonus else None
     elif due:

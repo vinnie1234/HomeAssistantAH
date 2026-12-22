@@ -31,6 +31,10 @@ API van de AH-app, en die kan Albert Heijn op elk moment veranderen.
   elke week geadviseerd. Eieren die je alleen in de bonus haalt, worden alleen geadviseerd als ze in de bonus zijn.
   Een product dat je regelmatig koopt en dat nu in de bonus is en bijna op, wordt geadviseerd om in te slaan.
   Geactiveerde Bonus Box-aanbiedingen staan er ook op.
+  Een product is nodig als ongeveer de gebruikelijke tijd tussen twee aankopen voorbij is (een vakantie ertussen telt
+  niet mee). Producten die je minder vaak dan eens per zes weken koopt, komen niet als 'nodig' op de lijst, en een
+  product waarmee je lijkt te zijn gestopt (langer over tijd dan de gebruikelijke tijd, of meer dan twee weken)
+  verdwijnt van de lijst.
 - **Eerder gekocht:** de producten die je eerder kocht, met plaatje, prijs en of ze nu in de bonus zijn.
 - **Productgegevens:** alles wat AH van een product weet (ingrediënten, allergenen, voeding, herkomst, plaatjes).
 - **Alles is aan en uit te zetten:** kassabonnen uitlezen, boodschappenadvies en eerder gekochte producten.

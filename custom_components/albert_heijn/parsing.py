@@ -27,10 +27,7 @@ from .models import (
     StampTransaction,
     Store,
 )
-from .products import product_words, similarity
-
-# A discount line on a receipt belongs to a product when their words overlap at least this much
-DISCOUNT_MATCH = 0.5
+from .products import names_discount
 
 
 def _amount(money: Any) -> float | None:
@@ -253,13 +250,12 @@ def parse_receipt_page(data: Any) -> tuple[ReceiptSummary, ...]:
 
 def _discounted_lines(products: list[tuple[str, float, float]], discount_names: list[str]) -> tuple[ReceiptLine, ...]:
     """Receipt lines, each marked when a discount line on the receipt names the same product."""
-    discount_words = [product_words(name) for name in discount_names]
     return tuple(
         ReceiptLine(
             description=description,
             quantity=quantity,
             amount=amount,
-            discounted=any(similarity(product_words(description), words) >= DISCOUNT_MATCH for words in discount_words),
+            discounted=any(names_discount(description, name) for name in discount_names),
         )
         for description, quantity, amount in products
     )
