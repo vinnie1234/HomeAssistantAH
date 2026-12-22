@@ -49,7 +49,9 @@
       "amount": 8.1
     },
     "discountPersonal": {
-      "amount": -0.5
+      "amount": {
+        "amount": -0.5
+      }
     }
   }
 }

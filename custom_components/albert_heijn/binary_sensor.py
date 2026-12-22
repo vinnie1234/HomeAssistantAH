@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 from datetime import datetime, time, timedelta
-from typing import Any
 
 from homeassistant.components.binary_sensor import BinarySensorEntity
 from homeassistant.core import HomeAssistant, callback
@@ -45,17 +44,8 @@ class AhPremiumSensor(AhEntity[AccountCoordinator], BinarySensorEntity):
         super().__init__(account.account, device, account.member_id, "premium", account.person)
 
     @property
-    def available(self) -> bool:
-        return super().available and self.coordinator.data.premium is not None
-
-    @property
     def is_on(self) -> bool:
-        return self.coordinator.data.premium.active
-
-    @property
-    def extra_state_attributes(self) -> dict[str, Any]:
-        premium = self.coordinator.data.premium
-        return {"subscription": premium.code, "had_subscription": premium.had_subscription}
+        return self.coordinator.data.member.premium
 
 
 class AhStoreOpenSensor(AhEntity[AccountCoordinator], BinarySensorEntity):

@@ -24,7 +24,6 @@ from .const import (
     RECEIPTS_PAGE_SIZE,
     REFRESH_URL,
     STAMP_TRANSACTIONS_LIMIT,
-    SUBSCRIPTION_PREMIUM,
     TOKEN_REFRESH_MARGIN_SECONDS,
     TOKEN_URL,
 )
@@ -40,7 +39,6 @@ from .models import (
     ReceiptSummary,
     StampBalance,
     Store,
-    Subscription,
 )
 from .parsing import (
     parse_bonus_box,
@@ -54,7 +52,6 @@ from .parsing import (
     parse_receipt_page,
     parse_stamps,
     parse_store,
-    parse_subscription,
 )
 
 _LOGGER = logging.getLogger(__name__)
@@ -109,10 +106,6 @@ class AhClient:
 
     async def async_member(self) -> Member:
         return _parse(parse_member, await self._query(queries.MEMBER))
-
-    async def async_premium(self) -> Subscription:
-        raw = await self._query(queries.SUBSCRIPTION_SUMMARY, {"type": SUBSCRIPTION_PREMIUM})
-        return _parse(parse_subscription, raw)
 
     async def async_messages(self) -> MessageCenter:
         unread, messages = await asyncio.gather(self._query(queries.UNREAD_MESSAGES), self._query(queries.MESSAGES))
@@ -251,12 +244,24 @@ async def _post_json(
             if response.status >= 500:
                 raise AhConnectionError(f"AH API error (HTTP {response.status})")
             if response.status >= 400:
-                raise AhDataError(f"AH API refused the request (HTTP {response.status})")
+                raise await _refused(response)
             return await response.json(content_type=None)
     except (aiohttp.ClientError, TimeoutError) as err:
         raise AhConnectionError(f"Could not reach the AH API: {err}") from err
     except ValueError as err:
         raise AhDataError(f"AH API answered with invalid JSON: {err}") from err
+
+
+async def _refused(response: aiohttp.ClientResponse) -> AhDataError:
+    """The error of a refused request. GraphQL says why a query is refused; trying again gives the same answer."""
+    try:
+        raw = await response.json(content_type=None)
+    except ValueError:
+        raw = None
+    errors = raw.get("errors") if isinstance(raw, dict) else None
+    if errors:
+        return AhGraphQlError(f"AH API refused the query (HTTP {response.status}): {_messages(errors)}")
+    return AhDataError(f"AH API refused the request (HTTP {response.status})")
 
 
 def _parse(parser, raw):

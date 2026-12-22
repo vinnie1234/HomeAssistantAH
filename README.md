@@ -49,13 +49,15 @@ After you log in, the AH login page hands an address that starts with `appie://l
 A browser on a computer cannot open it and drops it without a word, so you will not find it in the address bar.
 One line pasted into the browser console catches it for you.
 
-1. Click the link to the AH login page on the setup screen (Chrome, Edge or Firefox). Do not log in yet.
+1. Open a private window (InPrivate/Incognito, **Ctrl+Shift+N**) and open the link to the AH login page from the
+   setup screen in it (Chrome, Edge or Firefox). Do not log in yet. In a normal window where you are logged in at AH
+   already, the page skips the login and the address is gone before the line below can catch it.
 2. Press **F12** and open the **Console** tab.
 3. Paste this line into the console and press **Enter**. The first time, the browser may ask whether you want to
    allow pasting: type what it asks (for example `allow pasting`) and paste the line again.
 
    ```js
-   (()=>{const f=window.fetch;window.fetch=async(...a)=>{const r=await f(...a);r.clone().text().then(t=>{const m=t.match(/appie:\/\/login-exit\?[^"'\\\s<]+/);if(m)prompt('Copy / Kopieer:',m[0])}).catch(()=>{});return r};console.log('OK')})()
+   (()=>{const f=window.fetch;window.fetch=async(...a)=>{const r=await f(...a);r.clone().text().then(t=>{const m=t.match(/appie:\/\/login-exit\?[^"'\\\s<;]+/);if(m)prompt('Copy / Kopieer:',m[0])}).catch(()=>{});return r};console.log('OK')})()
    ```
 
 4. Log in with the AH account you want to add. A box appears with the address `appie://login-exit?code=...`,

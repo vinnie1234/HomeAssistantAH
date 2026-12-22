@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import timedelta
+from datetime import datetime, timedelta
 from typing import Any
 
 from homeassistant.config_entries import ConfigEntryState
@@ -10,7 +10,8 @@ from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 import pytest
 
-from custom_components.albert_heijn.api import AhAuthError, AhConnectionError, AhDataError
+from custom_components.albert_heijn.api import AhAuthError, AhConnectionError, AhDataError, AhGraphQlError
+from custom_components.albert_heijn.archive import ArchiveData, archive_to_dict
 from custom_components.albert_heijn.const import DOMAIN, RECEIPT_DETAILS_PER_REFRESH
 from custom_components.albert_heijn.coordinator import BACKFILL_INTERVAL, RECEIPTS_INTERVAL
 from custom_components.albert_heijn.diagnostics import async_get_config_entry_diagnostics
@@ -132,6 +133,31 @@ async def test_a_receipt_that_cannot_be_read_is_skipped(hass: HomeAssistant, moc
     coordinator = entry.runtime_data.accounts[next(iter(entry.subentries))].receipts
     assert len(coordinator.archived.receipts) == 5
     assert coordinator.archived.pending == ()
+
+
+async def test_a_refused_receipt_query_keeps_the_receipts_queued(hass: HomeAssistant, mock_client: Any) -> None:
+    mock_client.async_receipt.side_effect = AhGraphQlError("must have a selection of subfields")
+    entry = await setup(hass, make_entry())
+    coordinator = entry.runtime_data.accounts[next(iter(entry.subentries))].receipts
+    assert coordinator.archived.receipts == ()
+    assert len(coordinator.archived.pending) == len(weekly_receipts())
+
+
+async def test_an_older_list_version_goes_through_the_whole_list_again(
+    hass: HomeAssistant, mock_client: Any, hass_storage
+) -> None:
+    receipts = weekly_receipts()
+    # Read with an older version, which skipped the receipts it could not read
+    hass_storage["albert_heijn_receipts_1001"] = {
+        "version": 1,
+        "key": "albert_heijn_receipts_1001",
+        "data": archive_to_dict(
+            ArchiveData(receipts=(receipts[0],), started=datetime(2026, 1, 1).astimezone(), history_done="12")
+        ),
+    }
+    entry = await setup(hass, make_entry())
+    coordinator = entry.runtime_data.accounts[next(iter(entry.subentries))].receipts
+    assert {r.id for r in coordinator.archived.receipts} == {r.id for r in receipts}
 
 
 async def test_a_connection_error_keeps_what_was_read(hass: HomeAssistant, mock_client: Any) -> None:

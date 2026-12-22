@@ -19,13 +19,14 @@ from homeassistant.exceptions import ConfigEntryAuthFailed
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 from homeassistant.util import dt as dt_util
 
-from .api import AhAuthError, AhClient, AhDataError, AhError
+from .api import AhAuthError, AhClient, AhDataError, AhError, AhGraphQlError
 from .archive import ArchiveData, ReceiptArchive, merge_archives, with_pending, with_receipts
 from .categories import CategoryIndex, build_index
 from .const import (
     DOMAIN,
     PERSONAL_PROMOTION_TYPES,
     RECEIPT_DETAILS_PER_REFRESH,
+    RECEIPT_LIST_VERSION,
     RECEIPTS_MAX,
     RECEIPTS_PAGE_SIZE,
     SCAN_INTERVAL_ACCOUNT_MIN,
@@ -46,7 +47,6 @@ from .models import (
     ReceiptSummary,
     StampBalance,
     Store,
-    Subscription,
 )
 from .settings import Settings
 from .spending import SpendingSummary, summarize
@@ -127,7 +127,6 @@ class BonusCoordinator(DataUpdateCoordinator[BonusData]):
 @dataclass(frozen=True, slots=True)
 class AccountData:
     member: Member
-    premium: Subscription | None
     messages: MessageCenter | None
     stamps: StampBalance | None
     store: Store | None
@@ -153,7 +152,6 @@ class AccountCoordinator(DataUpdateCoordinator[AccountData]):
             member = await client.async_member()
             return AccountData(
                 member=member,
-                premium=await _optional("AH Premium status", client.async_premium),
                 messages=await _optional("messages", client.async_messages),
                 stamps=await _optional("koopzegels", client.async_stamps),
                 store=await _optional("favourite store", client.async_favorite_store),
@@ -324,7 +322,9 @@ class ReceiptsCoordinator(DataUpdateCoordinator[Insights]):
     async def _queue_new(self, data: ArchiveData) -> ArchiveData:
         """Queue the receipts of the list that are new. Pages back to the history start when that was not done yet."""
         start = self._settings.history_start(dt_util.now().date(), data.started.date())
-        whole_list = data.history_done != self._settings.history
+        # The history choice and the list version: a new choice, or a fix that raised the version, goes through it again
+        list_done = f"{self._settings.history}/v{RECEIPT_LIST_VERSION}"
+        whole_list = data.history_done != list_done
         known = data.known_ids
         found: list[ReceiptSummary] = []
         offset = 0
@@ -339,7 +339,7 @@ class ReceiptsCoordinator(DataUpdateCoordinator[Insights]):
                 break
             offset += len(page)
         queued = with_pending(data, found)
-        return replace(queued, history_done=self._settings.history) if whole_list else queued
+        return replace(queued, history_done=list_done) if whole_list else queued
 
     async def _read_queued(self, data: ArchiveData) -> ArchiveData:
         """Read a batch of queued receipts in full. What was read stays read when a later one fails."""
@@ -348,8 +348,12 @@ class ReceiptsCoordinator(DataUpdateCoordinator[Insights]):
         for summary in data.pending[:RECEIPT_DETAILS_PER_REFRESH]:
             try:
                 receipt = await self._client.async_receipt(summary.id)
+            except AhGraphQlError as err:
+                # The query itself is refused: the receipts stay queued for a fixed version of the integration
+                _LOGGER.warning("AH refused the receipt query, trying again later: %s", err)
+                break
             except AhDataError as err:
-                # The API answers, but not as expected: trying again gives the same. A new history choice retries it.
+                # The receipt does not read as expected: trying again gives the same. A new list version retries it.
                 _LOGGER.warning("Skipping AH receipt of %s that could not be read: %s", summary.date_time.date(), err)
                 unreadable.add(summary.id)
                 continue

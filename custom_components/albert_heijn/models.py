@@ -5,6 +5,8 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import date, datetime
 
+from .const import MEMBERSHIP_PREMIUM
+
 
 @dataclass(frozen=True, slots=True)
 class AhTokens:
@@ -53,14 +55,10 @@ class Member:
     def name(self) -> str:
         return " ".join(part for part in (self.first_name, self.last_name) if part) or self.id
 
-
-@dataclass(frozen=True, slots=True)
-class Subscription:
-    """AH Premium: whether it runs now, and whether there ever was one."""
-
-    active: bool
-    code: str | None
-    had_subscription: bool
+    @property
+    def premium(self) -> bool:
+        """Whether the account has AH Premium."""
+        return MEMBERSHIP_PREMIUM in self.memberships
 
 
 @dataclass(frozen=True, slots=True)

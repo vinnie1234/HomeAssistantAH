@@ -17,7 +17,13 @@ from custom_components.albert_heijn.models import AhTokens
 
 @pytest.mark.parametrize(
     "pasted",
-    ["appie://login-exit?code=abc123", "  appie://login-exit?state=x&code=abc123  ", "abc123", "code=abc123"],
+    [
+        "appie://login-exit?code=abc123",
+        "  appie://login-exit?state=x&code=abc123  ",
+        "appie://login-exit?code=abc123;307;",
+        "abc123",
+        "code=abc123",
+    ],
 )
 def test_extract_login_code(pasted: str) -> None:
     assert extract_login_code(pasted) == "abc123"

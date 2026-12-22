@@ -26,7 +26,6 @@ from .models import (
     StampBalance,
     StampTransaction,
     Store,
-    Subscription,
 )
 from .products import product_words, similarity
 
@@ -91,12 +90,6 @@ def parse_member(data: Any) -> Member:
         memberships=tuple(str(item) for item in raw.get("memberships") or ()),
         is_b2b=bool(raw.get("isB2B")),
     )
-
-
-def parse_subscription(data: Any) -> Subscription:
-    raw = data["subscriptionSummary"] or {}
-    code = _text(raw.get("currentSubscriptionCode"))
-    return Subscription(active=code is not None, code=code, had_subscription=bool(raw.get("hasHadSubscription")))
 
 
 def _parse_message(raw: Any) -> Message:
@@ -170,12 +163,20 @@ def parse_store(data: Any) -> Store | None:
                 opens=_text((day.get("openingHour") or {}).get("openFrom")),
                 closes=_text((day.get("openingHour") or {}).get("openUntil")),
             )
-            for day in raw.get("openingDays") or ()
+            for day in _flat(raw.get("openingDays"))
         ),
         services=tuple(
             service.get("description") or service.get("code") for service in raw.get("services") or () if service
         ),
     )
+
+
+def _flat(items: Any) -> list[Any]:
+    """The items of a list, with the items of nested lists in it: the store gives its opening days per week."""
+    flat: list[Any] = []
+    for item in items or ():
+        flat.extend(_flat(item) if isinstance(item, list) else (item,))
+    return flat
 
 
 def parse_bonus_period(data: Any) -> BonusPeriod:
@@ -281,7 +282,7 @@ def parse_receipt(data: Any) -> Receipt:
         total=total,
         store=None,
         discount_total=abs(_amount(raw.get("discountTotal")) or 0.0),
-        personal_discount=abs(_amount(raw.get("discountPersonal")) or 0.0),
+        personal_discount=abs(_amount((raw.get("discountPersonal") or {}).get("amount")) or 0.0),
         lines=_discounted_lines(products, discount_names),
     )
 

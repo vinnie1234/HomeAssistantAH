@@ -32,7 +32,8 @@ ENV_FILE = ROOT / ".env"
 
 HOW_TO_COPY = """
 How to get the address (Chrome, Edge or Firefox):
-  1. The AH login page opens in your browser. Do not log in yet.
+  1. The AH login page opens in your browser. Do not log in yet. When you are logged in at AH in that
+     browser already, the page skips the login: open the address above in a private window (Ctrl+Shift+N).
   2. Press F12 and open the Console tab.
   3. Paste this line into the console and press Enter. If the browser asks whether to allow pasting,
      type what it asks (for example: allow pasting) and paste again.
@@ -55,7 +56,7 @@ def load_const() -> ModuleType:
 
 def login_code(pasted: str) -> str:
     """The code of a pasted appie://login-exit?code=... address, or the pasted code itself."""
-    text = pasted.strip().strip("'\"")
+    text = pasted.strip().strip("'\"").split(";", 1)[0]
     if "code=" in text:
         codes = parse_qs(urlsplit(text).query or text.split("?", 1)[-1]).get("code") or [""]
         text = codes[0].strip()

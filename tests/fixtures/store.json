@@ -3,7 +3,7 @@
     "id": 1234,
     "address": {
       "street": "Winkelweg",
-      "houseNumber": 5,
+      "houseNumber": "5",
       "postalCode": "1000AB",
       "city": "Testdorp",
       "countryCode": "NLD"
@@ -15,55 +15,108 @@
       "longitude": 4.9
     },
     "openingDays": [
-      {
-        "date": "2026-12-21",
-        "openingHour": {
-          "openFrom": "08:00",
-          "openUntil": "22:00"
+      [
+        {
+          "date": "2026-12-21",
+          "openingHour": {
+            "openFrom": "08:00",
+            "openUntil": "22:00"
+          }
+        },
+        {
+          "date": "2026-12-22",
+          "openingHour": {
+            "openFrom": "08:00",
+            "openUntil": "22:00"
+          }
+        },
+        {
+          "date": "2026-12-23",
+          "openingHour": {
+            "openFrom": "08:00",
+            "openUntil": "22:00"
+          }
+        },
+        {
+          "date": "2026-12-24",
+          "openingHour": {
+            "openFrom": "08:00",
+            "openUntil": "22:00"
+          }
+        },
+        {
+          "date": "2026-12-25",
+          "openingHour": {
+            "openFrom": "08:00",
+            "openUntil": "22:00"
+          }
+        },
+        {
+          "date": "2026-12-26",
+          "openingHour": {
+            "openFrom": "08:00",
+            "openUntil": "22:00"
+          }
+        },
+        {
+          "date": "2026-12-27",
+          "openingHour": {
+            "openFrom": "08:00",
+            "openUntil": "22:00"
+          }
         }
-      },
-      {
-        "date": "2026-12-22",
-        "openingHour": {
-          "openFrom": "08:00",
-          "openUntil": "22:00"
+      ],
+      [
+        {
+          "date": "2026-12-28",
+          "openingHour": {
+            "openFrom": "08:00",
+            "openUntil": "22:00"
+          }
+        },
+        {
+          "date": "2026-12-29",
+          "openingHour": {
+            "openFrom": "08:00",
+            "openUntil": "22:00"
+          }
+        },
+        {
+          "date": "2026-12-30",
+          "openingHour": {
+            "openFrom": "08:00",
+            "openUntil": "22:00"
+          }
+        },
+        {
+          "date": "2026-12-31",
+          "openingHour": {
+            "openFrom": "08:00",
+            "openUntil": "22:00"
+          }
+        },
+        {
+          "date": "2027-01-01",
+          "openingHour": {
+            "openFrom": "08:00",
+            "openUntil": "22:00"
+          }
+        },
+        {
+          "date": "2027-01-02",
+          "openingHour": {
+            "openFrom": "08:00",
+            "openUntil": "22:00"
+          }
+        },
+        {
+          "date": "2027-01-03",
+          "openingHour": {
+            "openFrom": "08:00",
+            "openUntil": "22:00"
+          }
         }
-      },
-      {
-        "date": "2026-12-23",
-        "openingHour": {
-          "openFrom": "08:00",
-          "openUntil": "22:00"
-        }
-      },
-      {
-        "date": "2026-12-24",
-        "openingHour": {
-          "openFrom": "08:00",
-          "openUntil": "22:00"
-        }
-      },
-      {
-        "date": "2026-12-25",
-        "openingHour": {
-          "openFrom": "08:00",
-          "openUntil": "22:00"
-        }
-      },
-      {
-        "date": "2026-12-26",
-        "openingHour": {
-          "openFrom": "08:00",
-          "openUntil": "22:00"
-        }
-      },
-      {
-        "date": "2026-12-27",
-        "openingHour": {
-          "openFrom": "08:00",
-          "openUntil": "22:00"
-        }
-      }
+      ]
     ],
     "services": [
       {

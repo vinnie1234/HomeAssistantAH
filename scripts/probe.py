@@ -41,7 +41,6 @@ from custom_components.albert_heijn.const import (  # noqa: E402
     GRAPHQL_URL,
     LOGIN_URL,
     REFRESH_URL,
-    SUBSCRIPTION_PREMIUM,
     TOKEN_URL,
 )
 
@@ -169,7 +168,6 @@ async def main(record: bool) -> None:
     async with aiohttp.ClientSession() as session:
         probe = Probe(session, await log_in(session, read_env()), record)
         await probe.run("member", queries.MEMBER)
-        await probe.run("subscription", queries.SUBSCRIPTION_SUMMARY, {"type": SUBSCRIPTION_PREMIUM})
         await probe.run("unread_messages", queries.UNREAD_MESSAGES)
         await probe.run("messages", queries.MESSAGES)
         await probe.run("stamp_balance", queries.STAMP_BALANCE)

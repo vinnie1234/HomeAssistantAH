@@ -78,6 +78,7 @@ async def test_graphql_unauthenticated_refreshes_once(hass, aioclient_mock: Aioh
     [
         ({"status": 500}, AhConnectionError),
         ({"status": 404}, AhDataError),
+        ({"status": 400, "json": {"errors": [{"message": "must have a selection of subfields"}]}}, AhGraphQlError),
         ({"json": {"data": None, "errors": [{"message": "Cannot query field"}]}}, AhGraphQlError),
         ({"json": {"data": {"member": {"name": {}}}}}, AhDataError),
         ({"text": "not json"}, AhDataError),

@@ -34,7 +34,6 @@ from custom_components.albert_heijn.parsing import (
     parse_promotions,
     parse_stamps,
     parse_store,
-    parse_subscription,
 )
 
 FIXTURES = Path(__file__).parent / "fixtures"
@@ -111,7 +110,6 @@ def make_client(member_fixture: dict[str, Any] | None = None, receipts: list[Rec
     by_id = {item.id: item for item in receipts}
     client = create_autospec(AhClient, instance=True)
     client.async_member = AsyncMock(return_value=parse_member(member_fixture or load_fixture_json("member.json")))
-    client.async_premium = AsyncMock(return_value=parse_subscription(load_fixture_json("subscription.json")))
     client.async_messages = AsyncMock(
         return_value=parse_message_center(
             load_fixture_json("unread_messages.json"), load_fixture_json("messages.json"), 20
