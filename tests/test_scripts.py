@@ -36,3 +36,9 @@ def test_write_env_keeps_other_lines(tmp_path: Path, monkeypatch: pytest.MonkeyP
     monkeypatch.setattr(ah_login, "ENV_FILE", env)
     ah_login.write_env("new")
     assert env.read_text(encoding="utf-8") == "OTHER=1\nAH_REFRESH_TOKEN=new\n"
+
+
+@pytest.mark.parametrize("readme", ["README.md", "README.nl.md"])
+def test_the_readme_has_the_login_line_of_the_integration(readme: str) -> None:
+    text = (SCRIPT.parent.parent / readme).read_text(encoding="utf-8")
+    assert ah_login.load_const().LOGIN_SNIPPET in text

@@ -48,18 +48,26 @@ integratie of een account toevoegt, biedt het eerste scherm twee manieren om in 
 
 ### A. Met het inlogadres, direct in Home Assistant
 
-1. Klik op het scherm op de link naar de inlogpagina van AH. Druk vóór het inloggen op **F12** en open het tabblad
-   **Console**.
-2. Log in met het AH-account dat je wilt toevoegen.
-3. De pagina blijft daarna leeg of toont een fout. Dat hoort zo: AH stuurt de browser door naar de app, op een adres
-   dat begint met `appie://login-exit?code=`, en dat kan een computer niet openen.
-4. In de console staat een rode regel zoals
-   `Failed to launch 'appie://login-exit?code=...' because the scheme does not have a registered handler.`
-   Kopieer het adres tussen de aanhalingstekens. In Firefox staat het op de foutpagina, of in het tabblad
-   **Netwerk** van F12.
-5. Plak het bij **Inlogadres of code** en ga verder. Alleen de code mag ook.
+Na het inloggen geeft de inlogpagina van AH een adres dat begint met `appie://login-exit?code=` door aan de AH-app.
+Een browser op een computer kan dat niet openen en laat het zonder melding vallen, dus in de adresbalk vind je het
+niet. Eén regel in de console van de browser vangt het voor je op.
 
-De code werkt één keer en maar een paar minuten, dus plak hem meteen. Is hij verlopen, log dan opnieuw in.
+1. Klik op de link naar de inlogpagina van AH in het installatiescherm (Chrome, Edge of Firefox). Log nog niet in.
+2. Druk op **F12** en open het tabblad **Console**.
+3. Plak deze regel in de console en druk op **Enter**. De eerste keer vraagt de browser misschien of je plakken
+   wilt toestaan: typ wat hij vraagt (bijvoorbeeld `allow pasting`) en plak de regel opnieuw.
+
+   ```js
+   (()=>{const f=window.fetch;window.fetch=async(...a)=>{const r=await f(...a);r.clone().text().then(t=>{const m=t.match(/appie:\/\/login-exit\?[^"'\\\s<]+/);if(m)prompt('Copy / Kopieer:',m[0])}).catch(()=>{});return r};console.log('OK')})()
+   ```
+
+4. Log in met het AH-account dat je wilt toevoegen. Er verschijnt een venster met het adres
+   `appie://login-exit?code=...`, al geselecteerd. Druk op **Ctrl+C**.
+5. Plak het in Home Assistant bij **Inlogadres of code** en ga verder.
+
+De code werkt één keer en maar een paar minuten, dus plak hem meteen. Is hij verlopen, begin dan opnieuw bij stap 1.
+De regel leest alleen het antwoord van de inlogpagina in je eigen browser en laat het adres zien; hij stuurt nergens
+iets naartoe.
 
 ### B. Met een refresh token uit het inlogscript
 
@@ -74,8 +82,8 @@ instelt dan waarop je inlogt. Je hebt alleen Python 3.11 of nieuwer nodig.
    python scripts/ah_login.py
    ```
 
-3. Het script opent de inlogpagina van AH en legt, net als hierboven, uit hoe je het adres
-   `appie://login-exit?code=...` kopieert. Plak het in het script.
+3. Het script opent de inlogpagina van AH en toont dezelfde stappen als hierboven, met de regel voor de console.
+   Plak het adres `appie://login-exit?code=...` uit het venster in het script.
 4. Het script geeft een refresh token. Plak dat bij **Refresh token** in Home Assistant en ga verder.
 
 Een refresh token werkt één keer. Home Assistant haalt er zijn eigen tokens mee op, dus plak het op één plek. Draai
