@@ -15,7 +15,7 @@ from custom_components.albert_heijn.archive import (
     with_receipts,
 )
 
-from .conftest import summaries, weekly_receipts
+from .conftest import product, summaries, weekly_receipts
 
 
 def test_archive_round_trip() -> None:
@@ -26,6 +26,7 @@ def test_archive_round_trip() -> None:
         started=datetime(2026, 1, 1, 10, 0).astimezone(),
         history_done="12",
         overrides={"eieren scharrel": "Ontbijt"},
+        searched={"half waldk": product(10, "AH Waldkorn volkoren half", "Bakkerij/Brood"), "maaltijd": None},
     )
     assert archive_from_dict(archive_to_dict(data)) == data
 

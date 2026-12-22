@@ -42,12 +42,14 @@
           "read_receipts": "Kassabonnen uitlezen",
           "history": "Kassabonnen terug lezen tot",
           "shopping_advice": "Koopadvies",
+          "advice_categories": "Categorieën in het advies",
           "previously_bought": "Eerder gekochte producten"
         },
         "data_description": {
           "read_receipts": "Lees elke kassabon regel voor regel: uitgaven, besparing, categorieën en je bonnetjesarchief.",
           "history": "Lees de eerste keer ook oudere kassabonnen, tot zo ver terug. Ze worden op de achtergrond in delen gelezen.",
           "shopping_advice": "Leer je koopgewoontes en geef advies wat je moet halen, met de bonus van deze week.",
+          "advice_categories": "Producten uit deze categorieën worden geadviseerd als ze nodig zijn of in de bonus zijn. Laat weg waar je geen herinnering voor nodig hebt, zoals snoep. Geactiveerde Bonus Box-aanbiedingen worden altijd geadviseerd.",
           "previously_bought": "Lees de producten die je eerder kocht, met plaatje, prijs en of ze in de bonus zijn."
         }
       }
@@ -305,12 +307,14 @@
           "read_receipts": "Kassabonnen uitlezen",
           "history": "Kassabonnen terug lezen tot",
           "shopping_advice": "Koopadvies",
+          "advice_categories": "Categorieën in het advies",
           "previously_bought": "Eerder gekochte producten"
         },
         "data_description": {
           "read_receipts": "Lees elke kassabon regel voor regel: uitgaven, besparing, categorieën en je bonnetjesarchief.",
           "history": "Lees de eerste keer ook oudere kassabonnen, tot zo ver terug. Ze worden op de achtergrond in delen gelezen.",
           "shopping_advice": "Leer je koopgewoontes en geef advies wat je moet halen, met de bonus van deze week.",
+          "advice_categories": "Producten uit deze categorieën worden geadviseerd als ze nodig zijn of in de bonus zijn. Laat weg waar je geen herinnering voor nodig hebt, zoals snoep. Geactiveerde Bonus Box-aanbiedingen worden altijd geadviseerd.",
           "previously_bought": "Lees de producten die je eerder kocht, met plaatje, prijs en of ze in de bonus zijn."
         }
       }

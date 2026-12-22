@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from .categories import CategoryIndex, categorize, find_product
+from .categories import CategoryIndex, categorize, find_product, unit_price
 from .habits import Advice, Habit
 from .models import Message, OpeningDay, Product, Promotion, Receipt, StampTransaction
 from .spending import CategoryTotal, MonthTotal, Savings
@@ -85,7 +85,7 @@ def receipt_to_dict(receipt: Receipt, index: CategoryIndex) -> dict[str, Any]:
     """A receipt with its lines, each with its category and, when known, the product with its picture."""
     lines = []
     for line in receipt.lines:
-        product = find_product(line.description, index, line.amount / line.quantity if line.quantity > 0 else None)
+        product = find_product(line.description, index, unit_price(line))
         lines.append(
             {
                 "product": line.description,

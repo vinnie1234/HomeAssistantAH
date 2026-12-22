@@ -62,6 +62,11 @@ RECEIPTS_MAX = 10_000
 # Raised when a fix needs every receipt of the list read again: skipped ones, or ones read the wrong way
 RECEIPT_LIST_VERSION = 3
 PREVIOUSLY_BOUGHT_SIZE = 1000
+# Receipt lines that match no product bought before are looked up in AH's search, a few each refresh: those bought at
+# least this often, the most bought first. The search gives this many products to choose from.
+PRODUCT_SEARCHES_PER_REFRESH = 10
+PRODUCT_SEARCH_MIN_PURCHASES = 2
+PRODUCT_SEARCH_SIZE = 10
 STAMP_TRANSACTIONS_LIMIT = 20
 MESSAGES_LIMIT = 20
 
@@ -81,6 +86,8 @@ STORE_KEY_PREFIX = f"{DOMAIN}_receipts"
 CONF_READ_RECEIPTS = "read_receipts"
 CONF_SHOPPING_ADVICE = "shopping_advice"
 CONF_PREVIOUSLY_BOUGHT = "previously_bought"
+# The categories of which products are advised; without the option all of them are
+CONF_ADVICE_CATEGORIES = "advice_categories"
 # How far back the receipts are read when an account is added: "none", a number of months, or "all"
 CONF_HISTORY = "history"
 HISTORY_NONE = "none"

@@ -3,11 +3,23 @@
 from __future__ import annotations
 
 from dataclasses import replace
+from datetime import timedelta
 
-from custom_components.albert_heijn.categories import OTHER, build_index, categorize, find_product, top_level
+from custom_components.albert_heijn.categories import (
+    CATEGORIES,
+    DEPOSIT,
+    KEYWORDS,
+    OTHER,
+    build_index,
+    categorize,
+    find_product,
+    price_fits,
+    top_level,
+    unknown_lines,
+)
 from custom_components.albert_heijn.products import product_key
 
-from .conftest import product
+from .conftest import TODAY, product, receipt
 
 CATALOG = (
     product(1, "AH Scharrel eieren M", "Zuivel, eieren/Eieren"),
@@ -39,14 +51,14 @@ def test_find_product() -> None:
 
 def test_a_product_without_a_category_falls_back_to_keywords() -> None:
     index = build_index((product(9, "AH Goudse kaas jong"),), {})
-    assert categorize("AH GOUDSE KAAS JONG", index) == "Kaas, vleeswaren"
+    assert categorize("AH GOUDSE KAAS JONG", index) == "Kaas"
 
 
 def test_keywords_when_ah_does_not_know_the_product() -> None:
     index = build_index((), {})
-    assert categorize("GOUDSE KAAS JONG BELEGEN", index) == "Kaas, vleeswaren"
-    assert categorize("PINDAKAAS NATUREL", index) == "Ontbijt, beleg"
-    assert categorize("COCA-COLA ZERO 1,5L", index) == "Frisdrank, sap, koffie, thee"
+    assert categorize("GOUDSE KAAS JONG BELEGEN", index) == "Kaas"
+    assert categorize("PINDAKAAS NATUREL", index) == "Ontbijtgranen, beleg"
+    assert categorize("COCA-COLA ZERO 1,5L", index) == "Frisdrank, sappen, water"
 
 
 def test_unknown_products_are_other() -> None:
@@ -74,3 +86,26 @@ def test_find_product_tells_similar_products_apart_by_price() -> None:
     index = build_index((small, large), {})
     assert find_product("WITTE BOLLEN", index, 1.99).id == 21
     assert find_product("WITTE BOLLEN", index, 1.59).id == 20
+
+
+def test_unknown_lines_are_the_most_bought_products_that_match_nothing() -> None:
+    weekly = [("WALDK HALF", 1.39, False), ("AH SCHARREL EIEREN M", 3.49, False)]
+    once = receipt("once", TODAY, [("MAALTIJD", 6.49, False), ("STATIEGELD", 0.25, False)])
+    receipts = [*(receipt(f"r{n}", TODAY - timedelta(days=n), weekly) for n in (1, 8, 15)), once]
+    index = build_index(CATALOG, {})
+    assert [line.description for line in unknown_lines(receipts, index, {}, 2)] == ["WALDK HALF"]
+    assert [line.description for line in unknown_lines(receipts, index, {}, 1)] == ["WALDK HALF", "MAALTIJD"]
+    # What was looked up before is not looked up again
+    assert unknown_lines(receipts, index, {"half waldk": None}, 2) == []
+
+
+def test_price_fits() -> None:
+    bread = replace(product(1, "AH Waldkorn volkoren half"), price_now=1.39)
+    assert price_fits(bread, 1.39)
+    assert price_fits(bread, None)
+    assert not price_fits(bread, 6.49)
+    assert not price_fits(replace(bread, price_now=None), 1.39)
+
+
+def test_keyword_categories_are_ahs_main_categories() -> None:
+    assert set(KEYWORDS) - {DEPOSIT} <= set(CATEGORIES)

@@ -15,6 +15,9 @@ _DISCOUNT_WORD = 5
 _DISCOUNT_PREFIX = 6
 # Shorter words are not read as abbreviations: 'br' could be anything
 _ABBREVIATION_MIN = 3
+# Compound words: each part has at least this many letters, and a match through them scores this
+_COMPOUND_PART = 3
+_COMPOUND_SCORE = 0.8
 # What a title word the receipt line does not name costs in receipt_match
 _UNNAMED_TITLE_WORD = 0.05
 
@@ -78,24 +81,43 @@ def receipt_match(receipt: frozenset[str], title: frozenset[str]) -> float:
     named: set[str] = set()
     quality = 0.0
     for word in required:
-        best, best_word = 0.0, None
+        best, best_words = 0.0, ()
         for candidate in title:
             if candidate == word:
                 score = 1.0
             elif abbreviates(word, candidate) or abbreviates(candidate, word):
                 score = min(len(word), len(candidate)) / max(len(word), len(candidate))
+            elif len(word) >= _COMPOUND_PART and candidate.endswith(word):
+                # 'eieren' of 'scharreleieren'
+                score = _COMPOUND_SCORE
             else:
                 continue
             if score > best:
-                best, best_word = score, candidate
-        if best_word is None:
+                best, best_words = score, (candidate,)
+        compound = _compound(word, title) if best < _COMPOUND_SCORE else ()
+        if compound:
+            best, best_words = _COMPOUND_SCORE, compound
+        if not best_words:
             return 0.0
-        named.add(best_word)
+        named.update(best_words)
         quality += best
     # A short word that starts a title word ('ma' of 'JOHMA KIP MA' for 'mango') tells similar titles apart
     hints = [word for word in receipt if len(word) < _ABBREVIATION_MIN]
     hinted = {candidate for word in hints for candidate in title - named if candidate.startswith(word)}
     return max(0.0, quality / len(required) - _UNNAMED_TITLE_WORD * len(title - named - hinted))
+
+
+def _compound(word: str, title: frozenset[str]) -> tuple[str, ...]:
+    """Two title words the receipt writes as one: 'pitabroodjes' for 'pita broodjes', 'hamburgerbr' for 'hamburger
+    broodjes'. The second may be abbreviated."""
+    for first in title:
+        rest = word.removeprefix(first)
+        if len(first) < _COMPOUND_PART or rest == word or not rest:
+            continue
+        for second in title - {first}:
+            if second.startswith(rest) or abbreviates(rest, second):
+                return (first, second)
+    return ()
 
 
 def similarity(a: frozenset[str], b: frozenset[str]) -> float:

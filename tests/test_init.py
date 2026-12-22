@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from dataclasses import replace
 from datetime import datetime, timedelta
 from typing import Any
 
@@ -12,11 +13,12 @@ import pytest
 
 from custom_components.albert_heijn.api import AhAuthError, AhConnectionError, AhDataError, AhGraphQlError
 from custom_components.albert_heijn.archive import ArchiveData, archive_to_dict
+from custom_components.albert_heijn.categories import categorize
 from custom_components.albert_heijn.const import DOMAIN, RECEIPT_DETAILS_PER_REFRESH
 from custom_components.albert_heijn.coordinator import BACKFILL_INTERVAL, RECEIPTS_INTERVAL
 from custom_components.albert_heijn.diagnostics import async_get_config_entry_diagnostics
 
-from .conftest import TODAY, account_subentry, make_client, make_entry, receipt, summaries, weekly_receipts
+from .conftest import TODAY, account_subentry, make_client, make_entry, product, receipt, summaries, weekly_receipts
 
 HOUSEHOLD = "sensor.albert_heijn_huishouden"
 SAM = "sensor.albert_heijn_sam"
@@ -161,6 +163,31 @@ async def test_an_older_list_version_goes_through_the_whole_list_again(
     assert {r.id for r in coordinator.archived.receipts} == {r.id for r in receipts}
     # The one read before is read again too: an older version may have read it the wrong way
     assert receipts[0].id in [call.args[0] for call in mock_client.async_receipt.await_args_list]
+
+
+async def test_receipt_lines_that_match_nothing_are_looked_up_once(hass: HomeAssistant, mock_client: Any) -> None:
+    lines = [("WALDK HALF", 1.39, False), ("MAALTIJD", 6.49, False)]
+    receipts = [receipt(f"w{n}", TODAY - timedelta(days=n), lines) for n in (1, 8, 15)]
+    by_id = {r.id: r for r in receipts}
+    mock_client.async_receipts.side_effect = None
+    mock_client.async_receipts.return_value = summaries(receipts)
+    mock_client.async_receipt.side_effect = lambda receipt_id: by_id[receipt_id]
+    bread = replace(product(50, "AH Extra lang lekker waldkorn volkoren half", "Bakkerij/Brood"), price_now=1.39)
+    cheese = replace(product(51, "De Zaanse Hoeve Mild 45+ geraspt", "Kaas/Geraspt"), price_now=2.19)
+
+    async def _search(text: str, previously_bought: bool) -> tuple:
+        return (bread,) if text == "WALDK HALF" else (cheese,)
+
+    mock_client.async_search_products.side_effect = _search
+    entry = await setup(hass, make_entry())
+    coordinator = entry.runtime_data.accounts[next(iter(entry.subentries))].receipts
+    assert coordinator.archived.searched == {"half waldk": bread, "maaltijd": None}
+    assert coordinator.data.index.overrides == {}
+    assert categorize("WALDK HALF", coordinator.data.index) == "Bakkerij"
+
+    mock_client.async_search_products.reset_mock()
+    await coordinator.async_refresh()
+    mock_client.async_search_products.assert_not_awaited()
 
 
 async def test_a_connection_error_keeps_what_was_read(hass: HomeAssistant, mock_client: Any) -> None:

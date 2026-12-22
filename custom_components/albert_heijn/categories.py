@@ -2,65 +2,103 @@
 
 from __future__ import annotations
 
+from collections import Counter
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 
-from .models import Product
+from .models import Product, Receipt, ReceiptLine
 from .products import product_key, product_words, receipt_match
 
 OTHER = "Overig"
 DEPOSIT = "Statiegeld"
 # A receipt line is about a product the account bought before when the product's title fits it this well
 CATALOG_MATCH = 0.4
+# A product found by searching costs at most this factor more or less than what the receipt says was paid
+PRICE_FIT = 2.0
 # Titles that fit about as well as the best one are told apart by price: the one costing what the receipt says wins
 CATALOG_CLOSE = 0.15
+
+# The main categories of AH, as its products have them, in the order of the shop. Receipt lines of products AH does
+# not know get one of them by their words, so a category has one name, whichever way it was found.
+CATEGORIES: tuple[str, ...] = (
+    "Groente, aardappelen",
+    "Fruit, verse sappen",
+    "Maaltijden, salades",
+    "Vlees",
+    "Vis",
+    "Vegetarisch, vegan en plantaardig",
+    "Vleeswaren",
+    "Kaas",
+    "Zuivel, eieren",
+    "Bakkerij",
+    "Ontbijtgranen, beleg",
+    "Tussendoortjes",
+    "Borrel, chips, snacks",
+    "Koek, snoep, chocolade",
+    "Pasta, rijst, wereldkeuken",
+    "Soepen, sauzen, kruiden, olie",
+    "Diepvries",
+    "Koffie, thee",
+    "Frisdrank, sappen, water",
+    "Bier, wijn, aperitieven",
+    "Drogisterij",
+    "Gezondheid en sport",
+    "Baby en kind",
+    "Huishouden",
+    "Huisdier",
+    "Koken, tafelen, vrije tijd",
+    "Kerst",
+    OTHER,
+)
 
 # Keywords per category, for products that are not in the catalog of previously bought products (yet).
 # A word matches when it is a keyword or starts with one, so "kaas" also finds "kaasplakken".
 # fmt: off
 KEYWORDS: dict[str, tuple[str, ...]] = {
-    "Aardappel, groente, fruit": (
-        "aardappel", "appel", "banaan", "peer", "sinaasappel", "mandarijn", "citroen", "limoen", "druif", "aardbei",
-        "framboos", "blauwe", "bes", "kiwi", "mango", "ananas", "meloen", "avocado", "tomaat", "tomaten", "komkommer",
-        "paprika", "ui", "uien", "knoflook", "wortel", "winterpeen", "broccoli", "bloemkool", "spinazie", "sla",
-        "andijvie", "prei", "courgette", "aubergine", "champignon", "paddenstoel", "boon", "bonen", "erwt", "mais",
-        "kool", "spruit", "selderij", "gember", "kruiden", "peterselie", "basilicum", "groente", "fruit", "salade",
+    "Groente, aardappelen": (
+        "aardappel", "tomaat", "tomaten", "komkommer", "paprika", "ui", "uien", "knoflook", "wortel", "winterpeen",
+        "broccoli", "bloemkool", "spinazie", "sla", "andijvie", "prei", "courgette", "aubergine", "champignon",
+        "paddenstoel", "boon", "bonen", "erwt", "mais", "kool", "spruit", "selderij", "gember", "kruiden",
+        "peterselie", "basilicum", "groente", "avocado",
     ),
-    "Vlees, vis": (
+    "Fruit, verse sappen": (
+        "appel", "banaan", "peer", "sinaasappel", "mandarijn", "citroen", "limoen", "druif", "aardbei", "framboos",
+        "blauwe", "bes", "kiwi", "mango", "ananas", "meloen", "fruit", "smoothie",
+    ),
+    "Maaltijden, salades": ("salade", "maaltijd", "stamppot", "verspakket"),
+    "Vlees": (
         "kip", "kipfilet", "gehakt", "rund", "varken", "biefstuk", "hamburger", "worst", "spek", "bacon", "lap",
-        "schnitzel", "shoarma", "filet", "zalm", "tonijn", "kabeljauw", "garnaal", "vis", "haring", "makreel",
-        "vlees", "slavink", "draadjesvlees", "ribs", "kalkoen", "lam",
+        "schnitzel", "shoarma", "filet", "vlees", "slavink", "draadjesvlees", "ribs", "kalkoen", "lam",
     ),
-    "Kaas, vleeswaren": (
-        "kaas", "goudse", "brie", "mozzarella", "parmezaan", "feta", "ham", "salami", "rookvlees",
-        "leverworst", "boterhamworst", "smeerkaas",
-    ),
+    "Vis": ("zalm", "tonijn", "kabeljauw", "garnaal", "vis", "haring", "makreel"),
+    "Vleeswaren": ("ham", "salami", "rookvlees", "leverworst", "boterhamworst", "cervelaat"),
+    "Kaas": ("kaas", "goudse", "brie", "mozzarella", "parmezaan", "feta", "smeerkaas"),
     "Zuivel, eieren": (
         "melk", "karnemelk", "yoghurt", "kwark", "vla", "boter", "roomboter", "room", "slagroom",
         "ei", "eieren", "scharrelei", "margarine", "skyr", "toetje", "pudding",
     ),
-    "Brood, bakkerij": (
+    "Bakkerij": (
         "brood", "volkoren", "bolletje", "bol", "croissant", "stokbrood", "pistolet", "beschuit", "krentenbol",
-        "wrap", "tortilla", "cake", "taart", "koek", "ontbijtkoek", "afbakbrood", "tijger", "boterham",
+        "wrap", "tortilla", "cake", "taart", "ontbijtkoek", "afbakbrood", "tijger", "boterham",
     ),
-    "Ontbijt, beleg": (
+    "Ontbijtgranen, beleg": (
         "pindakaas", "hagelslag", "jam", "honing", "chocopasta", "muesli", "cruesli", "havermout", "cornflakes",
         "granola", "vlokken", "appelstroop",
     ),
     "Pasta, rijst, wereldkeuken": (
-        "pasta", "spaghetti", "macaroni", "penne", "lasagne", "rijst", "noedel", "mie", "couscous", "saus", "pesto",
-        "bouillon", "soep", "kruidenmix", "olie", "olijfolie", "azijn", "mayonaise", "ketchup", "mosterd", "meel",
-        "bloem", "suiker", "zout", "peper", "conserven", "kikkererwt",
+        "pasta", "spaghetti", "macaroni", "penne", "lasagne", "rijst", "noedel", "mie", "couscous", "kikkererwt",
     ),
-    "Snoep, koek, chips": (
-        "chips", "chocolade", "snoep", "drop", "koekjes", "biscuit", "noten", "pinda", "popcorn", "reep",
-        "winegum", "zoutjes", "nootjes",
+    "Soepen, sauzen, kruiden, olie": (
+        "saus", "pesto", "bouillon", "soep", "kruidenmix", "olie", "olijfolie", "azijn", "mayonaise", "ketchup",
+        "mosterd", "meel", "bloem", "suiker", "zout", "peper", "conserven",
     ),
-    "Frisdrank, sap, koffie, thee": (
-        "cola", "fris", "frisdrank", "sap", "jus", "limonade", "siroop", "water", "spa", "koffie", "thee", "cups",
-        "energy", "ijsthee", "smoothie",
+    "Borrel, chips, snacks": ("chips", "noten", "pinda", "popcorn", "zoutjes", "nootjes"),
+    "Koek, snoep, chocolade": ("chocolade", "snoep", "drop", "koek", "koekjes", "biscuit", "reep", "winegum"),
+    "Koffie, thee": ("koffie", "thee", "cups"),
+    "Frisdrank, sappen, water": (
+        "cola", "fris", "frisdrank", "sap", "jus", "limonade", "siroop", "water", "spa", "energy", "ijsthee",
     ),
-    "Bier, wijn": (
+    "Bier, wijn, aperitieven": (
         "bier", "pils", "wijn", "rose", "prosecco", "cava", "champagne", "radler", "heineken", "hertog", "grolsch",
         "amstel", "jenever", "whisky", "rum", "wodka", "likeur",
     ),
@@ -71,9 +109,10 @@ KEYWORDS: dict[str, tuple[str, ...]] = {
     ),
     "Drogisterij": (
         "tandpasta", "tandenborstel", "shampoo", "douche", "deodorant", "zeep", "scheer", "maandverband", "tampon",
-        "pleister", "paracetamol", "ibuprofen", "creme", "bodylotion", "zonnebrand", "luier", "billendoekjes",
+        "pleister", "creme", "bodylotion", "zonnebrand", "luier", "billendoekjes",
     ),
-    "Baby, kind": ("baby", "zuigeling", "opvolgmelk", "kinder", "knijpfruit"),
+    "Gezondheid en sport": ("paracetamol", "ibuprofen", "vitamine", "neusspray"),
+    "Baby en kind": ("baby", "zuigeling", "opvolgmelk", "kinder", "knijpfruit"),
     "Huisdier": ("kat", "hond", "kattenvoer", "hondenvoer", "kattenbak", "brokjes"),
     DEPOSIT: ("statiegeld", "emballage"),
 }
@@ -117,6 +156,45 @@ def find_product(description: str, index: CategoryIndex, unit_price: float | Non
     if unit_price is None:
         return max(close, key=lambda item: item[0])[1]
     return min(close, key=lambda item: (_price_gap(item[1], unit_price), -item[0]))[1]
+
+
+def unknown_lines(
+    receipts: Iterable[Receipt], index: CategoryIndex, searched: Mapping[str, object], min_purchases: int
+) -> list[ReceiptLine]:
+    """A line of each product that matches nothing bought before and was not looked up yet, the most bought first.
+
+    Deposit lines and returns are no products.
+    """
+    counts: Counter[str] = Counter()
+    latest: dict[str, ReceiptLine] = {}
+    for receipt in sorted(receipts, key=lambda r: r.date_time):
+        for line in receipt.lines:
+            key = product_key(line.description)
+            if key and line.amount > 0 and key not in searched:
+                counts[key] += 1
+                latest[key] = line
+    return [
+        latest[key]
+        for key, count in counts.most_common()
+        if count >= min_purchases
+        and find_product(latest[key].description, index) is None
+        and _keyword_category(product_words(latest[key].description)) != DEPOSIT
+    ]
+
+
+def unit_price(line: ReceiptLine) -> float | None:
+    return line.amount / line.quantity if line.quantity > 0 else None
+
+
+def price_fits(product: Product, paid: float | None) -> bool:
+    """Whether a product costs about what was paid for one: between half and double, with or without its bonus.
+
+    Without the price paid there is nothing to go by, and it fits; a product without a price (a sample) does not.
+    """
+    prices = [price for price in (product.price_now, product.price_was) if price]
+    if paid is None:
+        return True
+    return any(paid / PRICE_FIT <= price <= paid * PRICE_FIT for price in prices)
 
 
 def _price_gap(product: Product, unit_price: float) -> float:

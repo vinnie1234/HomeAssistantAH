@@ -42,12 +42,14 @@
           "read_receipts": "Read receipts",
           "history": "Read receipts back to",
           "shopping_advice": "Shopping advice",
+          "advice_categories": "Categories in the advice",
           "previously_bought": "Products bought before"
         },
         "data_description": {
           "read_receipts": "Read every receipt line by line: spending, savings, categories and your receipt archive.",
           "history": "The first time, read older receipts too, back this far. They are read in batches in the background.",
           "shopping_advice": "Learn your shopping habits and advise what to buy, with this week's bonus.",
+          "advice_categories": "Products of these categories are advised when they are due or in the bonus. Leave out what needs no reminder, such as sweets. Activated Bonus Box offers are always advised.",
           "previously_bought": "Read the products you bought before, with pictures, price and whether they are in the bonus."
         }
       }
@@ -305,12 +307,14 @@
           "read_receipts": "Read receipts",
           "history": "Read receipts back to",
           "shopping_advice": "Shopping advice",
+          "advice_categories": "Categories in the advice",
           "previously_bought": "Products bought before"
         },
         "data_description": {
           "read_receipts": "Read every receipt line by line: spending, savings, categories and your receipt archive.",
           "history": "The first time, read older receipts too, back this far. They are read in batches in the background.",
           "shopping_advice": "Learn your shopping habits and advise what to buy, with this week's bonus.",
+          "advice_categories": "Products of these categories are advised when they are due or in the bonus. Leave out what needs no reminder, such as sweets. Activated Bonus Box offers are always advised.",
           "previously_bought": "Read the products you bought before, with pictures, price and whether they are in the bonus."
         }
       }

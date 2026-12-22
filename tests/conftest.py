@@ -127,6 +127,7 @@ def make_client(member_fixture: dict[str, Any] | None = None, receipts: list[Rec
     client.async_previously_bought = AsyncMock(
         return_value=parse_previously_bought(load_fixture_json("previously_bought.json"))
     )
+    client.async_search_products = AsyncMock(return_value=())
     client.async_product = AsyncMock(return_value={"id": 1, "title": "AH Scharrel eieren M", "brand": "AH"})
     return client
 

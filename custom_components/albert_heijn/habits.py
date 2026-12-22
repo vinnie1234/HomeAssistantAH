@@ -16,6 +16,7 @@ The advice then has four reasons to put a product on the list:
 from __future__ import annotations
 
 from collections import defaultdict
+from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import date, timedelta
 from itertools import pairwise
@@ -147,7 +148,7 @@ def _habit(key: str, days: list[_Day], index: CategoryIndex) -> Habit | None:
         bonus_share=round(sum(1 for day in days if day.discounted) / len(days), 2),
         usual_quantity=float(median(quantities)),
         usual_price=round(float(median(unit_prices)), 2) if unit_prices else None,
-        product=find_product(last.name, index, last.amount / last.quantity if last.quantity > 0 else None),
+        product=find_product(last.name, index, last.amount / last.quantity if last.quantity else None),
     )
 
 
@@ -204,9 +205,14 @@ def advise(
     promotions: tuple[Promotion, ...],
     activated_offers: tuple[Promotion, ...],
     today: date,
+    advises: Callable[[str | None], bool] = lambda _category: True,
 ) -> tuple[Advice, ...]:
-    """What to buy on the next visit, most urgent first."""
-    advice = [item for habit in habits if (item := _habit_advice(habit, promotions, today))]
+    """What to buy on the next visit, most urgent first.
+
+    Habits are advised when `advises` says yes to their category (sweets need no reminder); activated Bonus Box
+    offers always are, the user chose them.
+    """
+    advice = [item for habit in habits if advises(habit.category) and (item := _habit_advice(habit, promotions, today))]
     advised_offers = {item.promotion.id for item in advice if item.promotion}
     advice.extend(
         Advice(offer.title, offer.category, REASON_BONUS_BOX, offer.period_end, None, offer, None)

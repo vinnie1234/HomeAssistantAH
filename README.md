@@ -23,8 +23,13 @@ which Albert Heijn can change at any time.
   The first time, it can also read older receipts, as far back as you choose.
 - **Spending and savings:** spent this week and this month, averages, the top category, and the amount saved this
   month, this year and in total. The part saved on the Bonus Box and personal offers is shown separately.
-- **Categories:** AH's own category of each product you bought before, with a keyword list as a fallback. You can
-  set a category yourself with `albert_heijn.set_category`.
+- **Products on your receipts:** a receipt abbreviates (`WALDK HALF`, `KATBAKVULLNG`, `PT CROISSANT`). Each line is
+  matched to a product you bought before, also when it is abbreviated or written as one word, and the price you paid
+  decides between products that fit equally well. A line that matches none of them is looked up in AH's search (a
+  few each refresh, the most bought first); a result only counts when its name fits and it costs about what you paid.
+  That gives the line its picture, its product number and AH's category.
+- **Categories:** AH's own main categories, with a keyword list for products AH does not know. You can set a
+  category yourself with `albert_heijn.set_category`.
 - **Shopping advice:** the integration learns how often you buy each product. Eggs you buy every week are advised
   every week. Eggs you only buy in the bonus are only advised when they are in the bonus. A product you buy regularly
   that is in the bonus now and due soon is advised so you can stock up. Activated Bonus Box offers are on the list too.
@@ -115,6 +120,7 @@ Open the integration and choose *Configure*:
 | Read receipts | Read every receipt: spending, savings, categories, the receipt archive. |
 | Read receipts back to | The first time, read older receipts too: only new ones, 3, 6, 12 or 24 months, or everything. They are read in the background, 25 every 2 minutes. Choosing further back later reads the missing ones. |
 | Shopping advice | Learn your habits and advise what to buy. |
+| Categories in the advice | The categories whose products are advised. Leave out what needs no reminder, such as sweets. Activated Bonus Box offers are always advised. All of them by default. |
 | Products bought before | Read the products you bought before, with pictures and bonus. Also improves the categories. |
 
 ## Entities

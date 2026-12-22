@@ -17,7 +17,13 @@ from custom_components.albert_heijn.parsing import parse_member
 from .conftest import account_subentry, load_fixture_json, make_entry
 
 CODE_URL = "appie://login-exit?code=abc"
-OPTIONS = {"read_receipts": True, "history": "6", "shopping_advice": False, "previously_bought": True}
+OPTIONS = {
+    "read_receipts": True,
+    "history": "6",
+    "shopping_advice": False,
+    "advice_categories": ["Bakkerij", "Zuivel, eieren"],
+    "previously_bought": True,
+}
 
 
 def member(member_id: int, first: str) -> Any:

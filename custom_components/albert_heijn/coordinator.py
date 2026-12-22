@@ -21,10 +21,12 @@ from homeassistant.util import dt as dt_util
 
 from .api import AhAuthError, AhClient, AhDataError, AhError, AhGraphQlError
 from .archive import ArchiveData, ReceiptArchive, merge_archives, with_all_queued, with_pending, with_receipts
-from .categories import CategoryIndex, build_index
+from .categories import CategoryIndex, build_index, find_product, price_fits, unit_price, unknown_lines
 from .const import (
     DOMAIN,
     PERSONAL_PROMOTION_TYPES,
+    PRODUCT_SEARCH_MIN_PURCHASES,
+    PRODUCT_SEARCHES_PER_REFRESH,
     RECEIPT_DETAILS_PER_REFRESH,
     RECEIPT_LIST_VERSION,
     RECEIPTS_MAX,
@@ -44,10 +46,12 @@ from .models import (
     Product,
     Promotion,
     Receipt,
+    ReceiptLine,
     ReceiptSummary,
     StampBalance,
     Store,
 )
+from .products import product_key
 from .settings import Settings
 from .spending import SpendingSummary, summarize
 
@@ -216,18 +220,18 @@ def analyse(
     promotions: tuple[Promotion, ...],
     activated: tuple[Promotion, ...],
     today: date,
-    with_advice: bool,
+    settings: Settings,
 ) -> Insights:
     """Pure: the spending, habits and advice of an archive, with this week's offers and activated Bonus Box offers."""
-    index = build_index(products, archive.overrides)
-    habits = find_habits(archive.receipts, index, today) if with_advice else ()
+    index = build_index((*products, *archive.found_products), archive.overrides)
+    habits = find_habits(archive.receipts, index, today) if settings.shopping_advice else ()
     return Insights(
         receipts=archive.receipts,
         pending=len(archive.pending),
         index=index,
         spending=summarize(archive.receipts, index, today),
         habits=habits,
-        advice=advise(habits, promotions, activated, today) if with_advice else (),
+        advice=advise(habits, promotions, activated, today, settings.advises) if settings.shopping_advice else (),
     )
 
 
@@ -301,6 +305,7 @@ class ReceiptsCoordinator(DataUpdateCoordinator[Insights]):
                 # The receipts in the queue can still be read, and the archive has everything read before
                 _LOGGER.warning("Could not read the AH receipt list: %s", err)
             updated = await self._read_queued(updated)
+            updated = await self._search_unknown(updated)
         except AhAuthError as err:
             _raise_for(err)
         if updated != stored:
@@ -316,8 +321,38 @@ class ReceiptsCoordinator(DataUpdateCoordinator[Insights]):
             _promotions(self._bonus),
             _activated(self._account),
             dt_util.now().date(),
-            self._settings.shopping_advice,
+            self._settings,
         )
+
+    async def _search_unknown(self, data: ArchiveData) -> ArchiveData:
+        """Look up a few receipt lines that match no product bought before in AH's search, and keep what was found."""
+        index = build_index((*_products(self._products), *data.found_products), data.overrides)
+        lines = unknown_lines(data.receipts, index, data.searched, PRODUCT_SEARCH_MIN_PURCHASES)
+        searched = dict(data.searched)
+        for line in lines[:PRODUCT_SEARCHES_PER_REFRESH]:
+            try:
+                searched[product_key(line.description)] = await self._search(line)
+            except AhAuthError:
+                raise
+            except AhError as err:
+                _LOGGER.debug("Could not search AH for %s, trying again later: %s", line.description, err)
+                break
+        return replace(data, searched=searched) if searched != data.searched else data
+
+    async def _search(self, line: ReceiptLine) -> Product | None:
+        """The product of a receipt line among AH's search results: first those bought before, then all.
+
+        The search answers anything (MAALTIJD gives grated cheese), so a result only counts when its name fits the line
+        and it costs about what was paid.
+        """
+        paid = unit_price(line)
+        for previously_bought in (True, False):
+            found = await self._client.async_search_products(line.description, previously_bought)
+            fitting = tuple(product for product in found if price_fits(product, paid))
+            product = find_product(line.description, build_index(fitting, {}), paid)
+            if product is not None:
+                return product
+        return None
 
     async def _queue_new(self, data: ArchiveData) -> ArchiveData:
         """Queue the receipts of the list that are new. Pages back to the history start when that was not done yet."""
@@ -416,9 +451,7 @@ class HouseholdCoordinator(DataUpdateCoordinator[Insights]):
         archive = merge_archives([receipts.archived for _account, receipts, _products in accounts])
         activated = unique_offers(offer for account, _receipts, _products in accounts for offer in _activated(account))
         products = unique_products(product for *_rest, coordinator in accounts for product in _products(coordinator))
-        return analyse(
-            archive, products, _promotions(self._bonus), activated, dt_util.now().date(), self._settings.shopping_advice
-        )
+        return analyse(archive, products, _promotions(self._bonus), activated, dt_util.now().date(), self._settings)
 
     @callback
     def async_reanalyse(self) -> None:

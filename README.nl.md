@@ -25,8 +25,14 @@ API van de AH-app, en die kan Albert Heijn op elk moment veranderen.
 - **Uitgaven en besparing:** uitgegeven deze week en deze maand, gemiddelden, de grootste categorie, en wat je deze
   maand, dit jaar en in totaal bespaard hebt. Wat je bespaart met de Bonus Box en persoonlijke aanbiedingen staat er
   apart bij.
-- **Categorieën:** de eigen categorie van AH voor elk product dat je eerder kocht, met een lijst trefwoorden als
-  reserve. Je kunt zelf een categorie kiezen met `albert_heijn.set_category`.
+- **Producten op je bonnetjes:** een kassabon kort af (`WALDK HALF`, `KATBAKVULLNG`, `PT CROISSANT`). Elke regel wordt
+  gekoppeld aan een product dat je eerder kocht, ook als het is afgekort of aan elkaar geschreven, en de prijs die je
+  betaalde beslist tussen producten die even goed passen. Een regel die bij geen van die producten past, wordt
+  opgezocht in de zoekfunctie van AH (een paar per keer, de meest gekochte eerst); een resultaat telt alleen als de
+  naam past en het ongeveer kost wat je betaalde. Zo krijgt de regel een plaatje, een productnummer en de categorie
+  van AH.
+- **Categorieën:** de hoofdcategorieën van AH, met een lijst trefwoorden voor producten die AH niet kent. Je kunt zelf
+  een categorie kiezen met `albert_heijn.set_category`.
 - **Boodschappenadvies:** de integratie leert hoe vaak je elk product koopt. Eieren die je elke week haalt, worden
   elke week geadviseerd. Eieren die je alleen in de bonus haalt, worden alleen geadviseerd als ze in de bonus zijn.
   Een product dat je regelmatig koopt en dat nu in de bonus is en bijna op, wordt geadviseerd om in te slaan.
@@ -119,6 +125,7 @@ Open de integratie en kies *Configureren*:
 | Kassabonnen uitlezen | Elke kassabon lezen: uitgaven, besparing, categorieën, het bonnetjesarchief. |
 | Kassabonnen terug lezen tot | De eerste keer ook oudere bonnen lezen: alleen nieuwe, 3, 6, 12 of 24 maanden, of alles. Dat gebeurt op de achtergrond, 25 per 2 minuten. Kies je later verder terug, dan worden de ontbrekende alsnog gelezen. |
 | Boodschappenadvies | Je koopgewoontes leren en advies geven wat je moet halen. |
+| Categorieën in het advies | De categorieën waarvan producten worden geadviseerd. Laat weg waar je geen herinnering voor nodig hebt, zoals snoep. Geactiveerde Bonus Box-aanbiedingen worden altijd geadviseerd. Standaard staan ze allemaal aan. |
 | Eerder gekochte producten | De producten lezen die je eerder kocht, met plaatjes en bonus. Maakt ook de categorieën beter. |
 
 ## Entiteiten
