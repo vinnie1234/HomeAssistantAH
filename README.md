@@ -45,16 +45,26 @@ integration, or an account, the first screen offers two ways to log in. Fill in 
 
 ### A. With the login address, straight in Home Assistant
 
-1. Click the link to the AH login page on the screen. Before you log in, press **F12** and open the **Console** tab.
-2. Log in with the AH account you want to add.
-3. The page then stays empty or shows an error. That is expected: AH sends the browser to the app, at an address
-   that starts with `appie://login-exit?code=`, and a computer cannot open it.
-4. The console shows a red line like
-   `Failed to launch 'appie://login-exit?code=...' because the scheme does not have a registered handler.`
-   Copy the address between the quotes. In Firefox it is on the error page, or in the **Network** tab of F12.
-5. Paste it into **Login address or code** and continue. Only the code is fine too.
+After you log in, the AH login page hands an address that starts with `appie://login-exit?code=` to the AH app.
+A browser on a computer cannot open it and drops it without a word, so you will not find it in the address bar.
+One line pasted into the browser console catches it for you.
 
-The code works once and only for a few minutes, so paste it right away. If it has expired, log in again.
+1. Click the link to the AH login page on the setup screen (Chrome, Edge or Firefox). Do not log in yet.
+2. Press **F12** and open the **Console** tab.
+3. Paste this line into the console and press **Enter**. The first time, the browser may ask whether you want to
+   allow pasting: type what it asks (for example `allow pasting`) and paste the line again.
+
+   ```js
+   (()=>{const f=window.fetch;window.fetch=async(...a)=>{const r=await f(...a);r.clone().text().then(t=>{const m=t.match(/appie:\/\/login-exit\?[^"'\\\s<]+/);if(m)prompt('Copy / Kopieer:',m[0])}).catch(()=>{});return r};console.log('OK')})()
+   ```
+
+4. Log in with the AH account you want to add. A box appears with the address `appie://login-exit?code=...`,
+   already selected. Press **Ctrl+C**.
+5. Paste it into **Login address or code** in Home Assistant and continue.
+
+The code works once and only for a few minutes, so paste it right away. If it has expired, start again at step 1.
+The line only reads the answer of the login page in your own browser and shows the address; it sends nothing
+anywhere.
 
 ### B. With a refresh token from the login script
 
@@ -69,8 +79,8 @@ computer than the one you log in on. You need Python 3.11 or newer and nothing e
    python scripts/ah_login.py
    ```
 
-3. The script opens the AH login page and explains, like above, how to copy the `appie://login-exit?code=...`
-   address. Paste it into the script.
+3. The script opens the AH login page and shows the same steps as above, with the console line. Paste the
+   `appie://login-exit?code=...` address from the box into the script.
 4. The script prints a refresh token. Paste it into **Refresh token** in Home Assistant and continue.
 
 A refresh token works once. Home Assistant uses it to get its own tokens, so paste it in one place only. Run the

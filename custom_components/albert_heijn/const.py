@@ -15,6 +15,13 @@ LOGIN_URL = (
     "https://login.ah.nl/secure/oauth/authorize"
     f"?client_id={CLIENT_ID}&redirect_uri={LOGIN_REDIRECT_URI}&response_type=code"
 )
+# After logging in, the login page loads the appie://login-exit?code=... address once and hands it to the app; a
+# browser drops it without a word. This line, pasted into the browser console before logging in, shows it in a box.
+LOGIN_SNIPPET = (
+    "(()=>{const f=window.fetch;window.fetch=async(...a)=>{const r=await f(...a);"
+    "r.clone().text().then(t=>{const m=t.match(/appie:\\/\\/login-exit\\?[^\"'\\\\\\s<]+/);"
+    "if(m)prompt('Copy / Kopieer:',m[0])}).catch(()=>{});return r};console.log('OK')})()"
+)
 APP_VERSION = "9.51.0"
 # The headers the app sends with every request
 CLIENT_HEADERS = {

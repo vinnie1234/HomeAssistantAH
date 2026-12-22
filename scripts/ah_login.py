@@ -5,9 +5,10 @@ Needs only Python 3.11 or newer, no packages and no Home Assistant:
     python scripts/ah_login.py          # prints the refresh token
     python scripts/ah_login.py --env    # writes it to .env instead, for scripts/probe.py
 
-The script opens the AH login page. After logging in, the browser tries to open the AH app at an address that starts
-with appie://login-exit?code=. A computer cannot open that address, so the script asks you to paste it. It exchanges
-the code for tokens and prints the refresh token.
+The script opens the AH login page. After logging in, that page hands an address that starts with
+appie://login-exit?code= to the AH app, and a browser on a computer drops it without a word. A line pasted into the
+browser console catches it and shows it in a box; the script explains how. It exchanges the code for tokens and
+prints the refresh token.
 
 A refresh token works once: the integration (or the probe) that uses it gets a new one and keeps that. So paste it
 in one place only, and run the script again when you need another.
@@ -30,14 +31,16 @@ ROOT = Path(__file__).resolve().parent.parent
 ENV_FILE = ROOT / ".env"
 
 HOW_TO_COPY = """
-How to get the address after logging in (Chrome or Edge):
-  1. Before you log in, press F12 and open the Console tab.
-  2. Log in on the AH page.
-  3. The page stays empty or shows an error, and the console shows a red line like
-       Failed to launch 'appie://login-exit?code=...' because the scheme does not have a registered handler.
-  4. Copy the address between the quotes: appie://login-exit?code=...
-In Firefox the address is in the error page, or in the Network tab of F12.
-The code works once and only for a few minutes, so paste it right away.
+How to get the address (Chrome, Edge or Firefox):
+  1. The AH login page opens in your browser. Do not log in yet.
+  2. Press F12 and open the Console tab.
+  3. Paste this line into the console and press Enter. If the browser asks whether to allow pasting,
+     type what it asks (for example: allow pasting) and paste again.
+
+{snippet}
+
+  4. Log in. A box appears with the address appie://login-exit?code=..., already selected. Press Ctrl+C.
+  5. Paste it here. The code works once and only for a few minutes.
 """
 
 
@@ -93,7 +96,7 @@ def main() -> None:
 
     const = load_const()
     print(f"Log in to Albert Heijn on this page:\n  {const.LOGIN_URL}")
-    print(HOW_TO_COPY)
+    print(HOW_TO_COPY.format(snippet=const.LOGIN_SNIPPET))
     if not args.no_browser:
         webbrowser.open(const.LOGIN_URL)
     tokens = exchange(const, login_code(input("Paste the appie://login-exit?code=... address here: ")))

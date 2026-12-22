@@ -50,6 +50,7 @@ from .const import (
     DEFAULT_OPTIONS,
     DOMAIN,
     HISTORY_CHOICES,
+    LOGIN_SNIPPET,
     LOGIN_URL,
     SUBENTRY_ACCOUNT,
 )
@@ -62,7 +63,7 @@ LOGIN_FIELDS = {
     vol.Optional(CONF_LOGIN_TOKEN): TextSelector(TextSelectorConfig(type=TextSelectorType.PASSWORD)),
 }
 LOGIN_SCHEMA = vol.Schema(LOGIN_FIELDS)
-LOGIN_PLACEHOLDERS = {"login_url": LOGIN_URL}
+LOGIN_PLACEHOLDERS = {"login_url": LOGIN_URL, "snippet": LOGIN_SNIPPET}
 
 
 def _person_schema(default: str | None) -> vol.Schema:
