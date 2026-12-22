@@ -1,0 +1,420 @@
+"""Refreshing the data of a household and its AH accounts.
+
+The bonus is the same for everyone, so the household reads it once (BonusCoordinator). Each account reads what is
+its own: the member, Premium, messages, koopzegels, store and Bonus Box (AccountCoordinator), the products it bought
+before (ProductsCoordinator) and its receipts (ReceiptsCoordinator). The household's spending and advice take the
+receipts of all accounts together (HouseholdCoordinator), so a product two people buy is on the list once.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Awaitable, Callable, Iterable
+from dataclasses import dataclass, replace
+from datetime import date, timedelta
+import logging
+
+from homeassistant.config_entries import ConfigEntry
+from homeassistant.core import HomeAssistant, callback
+from homeassistant.exceptions import ConfigEntryAuthFailed
+from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
+from homeassistant.util import dt as dt_util
+
+from .api import AhAuthError, AhClient, AhDataError, AhError
+from .archive import ArchiveData, ReceiptArchive, merge_archives, with_pending, with_receipts
+from .categories import CategoryIndex, build_index
+from .const import (
+    DOMAIN,
+    PERSONAL_PROMOTION_TYPES,
+    RECEIPT_DETAILS_PER_REFRESH,
+    RECEIPTS_MAX,
+    RECEIPTS_PAGE_SIZE,
+    SCAN_INTERVAL_ACCOUNT_MIN,
+    SCAN_INTERVAL_BACKFILL_MIN,
+    SCAN_INTERVAL_BONUS_HOURS,
+    SCAN_INTERVAL_PRODUCTS_HOURS,
+    SCAN_INTERVAL_RECEIPTS_HOURS,
+)
+from .habits import Advice, Habit, advise, find_habits
+from .models import (
+    BonusBox,
+    BonusPeriod,
+    Member,
+    MessageCenter,
+    Product,
+    Promotion,
+    Receipt,
+    ReceiptSummary,
+    StampBalance,
+    Store,
+    Subscription,
+)
+from .settings import Settings
+from .spending import SpendingSummary, summarize
+
+_LOGGER = logging.getLogger(__name__)
+
+RECEIPTS_INTERVAL = timedelta(hours=SCAN_INTERVAL_RECEIPTS_HOURS)
+BACKFILL_INTERVAL = timedelta(minutes=SCAN_INTERVAL_BACKFILL_MIN)
+
+
+def _raise_for(err: AhError) -> None:
+    """Turn an API error into what a coordinator reports: a new login, or a failed refresh."""
+    if isinstance(err, AhAuthError):
+        raise ConfigEntryAuthFailed(str(err)) from err
+    raise UpdateFailed(str(err)) from err
+
+
+async def _optional[T](name: str, call: Callable[[], Awaitable[T]]) -> T | None:
+    """A part that may fail on its own (stamps, messages, ...) without taking the rest down. A login failure does."""
+    try:
+        return await call()
+    except AhAuthError:
+        raise
+    except AhError as err:
+        _LOGGER.warning("Could not read the %s of the AH account: %s", name, err)
+        return None
+
+
+def is_personal(promotion: Promotion) -> bool:
+    return bool({promotion.promotion_type, promotion.segment_type} & PERSONAL_PROMOTION_TYPES)
+
+
+# --- The household's bonus ---
+
+
+@dataclass(frozen=True, slots=True)
+class BonusData:
+    period: BonusPeriod
+    # The offers for everyone; personal offers are in the Bonus Box of each account
+    promotions: tuple[Promotion, ...]
+
+
+class BonusCoordinator(DataUpdateCoordinator[BonusData]):
+    """The bonus of this week, read once for the household with the login of any account that works."""
+
+    def __init__(self, hass: HomeAssistant, entry: ConfigEntry, clients: Callable[[], list[AhClient]]) -> None:
+        super().__init__(
+            hass,
+            _LOGGER,
+            name=f"{DOMAIN} bonus",
+            config_entry=entry,
+            update_interval=timedelta(hours=SCAN_INTERVAL_BONUS_HOURS),
+        )
+        self._clients = clients
+
+    async def _async_update_data(self) -> BonusData:
+        last_error: AhError | None = None
+        for client in self._clients():
+            try:
+                return await self._read(client)
+            except AhError as err:
+                # The next account may still work: one expired login must not hide the bonus
+                last_error = err
+        if last_error is None:
+            raise UpdateFailed("The household has no AH account")
+        _raise_for(last_error)
+
+    @staticmethod
+    async def _read(client: AhClient) -> BonusData:
+        period = await client.async_bonus_period(dt_util.now().date())
+        promotions = await client.async_promotions(period)
+        return BonusData(period, tuple(promotion for promotion in promotions if not is_personal(promotion)))
+
+
+# --- One account ---
+
+
+@dataclass(frozen=True, slots=True)
+class AccountData:
+    member: Member
+    premium: Subscription | None
+    messages: MessageCenter | None
+    stamps: StampBalance | None
+    store: Store | None
+    bonus_box: BonusBox | None
+
+
+class AccountCoordinator(DataUpdateCoordinator[AccountData]):
+    """The member, AH Premium, messages, koopzegels, favourite store and Bonus Box of one account."""
+
+    def __init__(self, hass: HomeAssistant, entry: ConfigEntry, client: AhClient, title: str) -> None:
+        super().__init__(
+            hass,
+            _LOGGER,
+            name=f"{DOMAIN} account {title}",
+            config_entry=entry,
+            update_interval=timedelta(minutes=SCAN_INTERVAL_ACCOUNT_MIN),
+        )
+        self._client = client
+
+    async def _async_update_data(self) -> AccountData:
+        client = self._client
+        try:
+            member = await client.async_member()
+            return AccountData(
+                member=member,
+                premium=await _optional("AH Premium status", client.async_premium),
+                messages=await _optional("messages", client.async_messages),
+                stamps=await _optional("koopzegels", client.async_stamps),
+                store=await _optional("favourite store", client.async_favorite_store),
+                bonus_box=await _optional("Bonus Box", self._bonus_box),
+            )
+        except AhError as err:
+            _raise_for(err)
+
+    async def _bonus_box(self) -> BonusBox:
+        period = await self._client.async_bonus_period(dt_util.now().date())
+        return await self._client.async_bonus_box(period)
+
+
+# --- Products bought before ---
+
+
+class ProductsCoordinator(DataUpdateCoordinator[tuple[Product, ...]]):
+    """The products one account bought before, with their picture, price and bonus of now."""
+
+    def __init__(self, hass: HomeAssistant, entry: ConfigEntry, client: AhClient, title: str) -> None:
+        super().__init__(
+            hass,
+            _LOGGER,
+            name=f"{DOMAIN} products {title}",
+            config_entry=entry,
+            update_interval=timedelta(hours=SCAN_INTERVAL_PRODUCTS_HOURS),
+        )
+        self._client = client
+
+    async def _async_update_data(self) -> tuple[Product, ...]:
+        try:
+            return await self._client.async_previously_bought()
+        except AhError as err:
+            _raise_for(err)
+
+
+def unique_products(products: Iterable[Product]) -> tuple[Product, ...]:
+    """Products two accounts bought count once."""
+    return tuple({product.id: product for product in products}.values())
+
+
+# --- Receipts and what follows from them ---
+
+
+@dataclass(frozen=True, slots=True)
+class Insights:
+    """Receipts and what follows from them: of one account, or of the whole household."""
+
+    receipts: tuple[Receipt, ...]
+    # Receipts found in the list that are still to be read in full
+    pending: int
+    index: CategoryIndex
+    spending: SpendingSummary
+    # Empty when shopping advice is off
+    habits: tuple[Habit, ...]
+    advice: tuple[Advice, ...]
+
+
+def analyse(
+    archive: ArchiveData,
+    products: tuple[Product, ...],
+    promotions: tuple[Promotion, ...],
+    activated: tuple[Promotion, ...],
+    today: date,
+    with_advice: bool,
+) -> Insights:
+    """Pure: the spending, habits and advice of an archive, with this week's offers and activated Bonus Box offers."""
+    index = build_index(products, archive.overrides)
+    habits = find_habits(archive.receipts, index, today) if with_advice else ()
+    return Insights(
+        receipts=archive.receipts,
+        pending=len(archive.pending),
+        index=index,
+        spending=summarize(archive.receipts, index, today),
+        habits=habits,
+        advice=advise(habits, promotions, activated, today) if with_advice else (),
+    )
+
+
+def unique_offers(offers: Iterable[Promotion]) -> tuple[Promotion, ...]:
+    """Offers activated in several accounts count once."""
+    return tuple({offer.id: offer for offer in offers}.values())
+
+
+def _activated(account: AccountCoordinator) -> tuple[Promotion, ...]:
+    data = account.data
+    return data.bonus_box.activated if data and data.bonus_box else ()
+
+
+def _promotions(bonus: BonusCoordinator) -> tuple[Promotion, ...]:
+    return bonus.data.promotions if bonus.data else ()
+
+
+def _products(products: ProductsCoordinator | None) -> tuple[Product, ...]:
+    return products.data if products is not None and products.data else ()
+
+
+class ReceiptsCoordinator(DataUpdateCoordinator[Insights]):
+    """Reads the receipts of one account into its archive and analyses it.
+
+    Each refresh goes through the receipt list for receipts it does not know yet, and reads a batch of them in full.
+    The first time (or after another history choice) it goes through the whole list back to the chosen history, and
+    refreshes often until the queue is read. When the bonus, the Bonus Box or the products change,
+    `async_reanalyse` updates the advice without asking the API.
+    """
+
+    def __init__(
+        self,
+        hass: HomeAssistant,
+        entry: ConfigEntry,
+        client: AhClient,
+        archive: ReceiptArchive,
+        sources: tuple[BonusCoordinator, AccountCoordinator, ProductsCoordinator | None],
+        settings: Settings,
+        title: str,
+    ) -> None:
+        super().__init__(
+            hass,
+            _LOGGER,
+            name=f"{DOMAIN} receipts {title}",
+            config_entry=entry,
+            update_interval=RECEIPTS_INTERVAL,
+        )
+        self._client = client
+        self._archive = archive
+        self._bonus, self._account, self._products = sources
+        self._settings = settings
+        self._archived: ArchiveData | None = None
+
+    @property
+    def archived(self) -> ArchiveData:
+        """The archive as it was last read or written; empty before the first refresh."""
+        return self._archived or ArchiveData()
+
+    async def _async_load(self) -> ArchiveData:
+        return self._archived if self._archived is not None else await self._archive.async_load()
+
+    async def _async_update_data(self) -> Insights:
+        stored = await self._async_load()
+        updated = stored if stored.started else replace(stored, started=dt_util.now())
+        try:
+            try:
+                updated = await self._queue_new(updated)
+            except AhAuthError:
+                raise
+            except AhError as err:
+                # The receipts in the queue can still be read, and the archive has everything read before
+                _LOGGER.warning("Could not read the AH receipt list: %s", err)
+            updated = await self._read_queued(updated)
+        except AhAuthError as err:
+            _raise_for(err)
+        if updated != stored:
+            await self._archive.async_save(updated)
+        self._archived = updated
+        self.update_interval = BACKFILL_INTERVAL if updated.pending else RECEIPTS_INTERVAL
+        return self._analyse()
+
+    def _analyse(self) -> Insights:
+        return analyse(
+            self.archived,
+            _products(self._products),
+            _promotions(self._bonus),
+            _activated(self._account),
+            dt_util.now().date(),
+            self._settings.shopping_advice,
+        )
+
+    async def _queue_new(self, data: ArchiveData) -> ArchiveData:
+        """Queue the receipts of the list that are new. Pages back to the history start when that was not done yet."""
+        start = self._settings.history_start(dt_util.now().date(), data.started.date())
+        whole_list = data.history_done != self._settings.history
+        known = data.known_ids
+        found: list[ReceiptSummary] = []
+        offset = 0
+        while offset < RECEIPTS_MAX:
+            page = await self._client.async_receipts(offset)
+            found.extend(summary for summary in page if start is None or summary.date_time.date() >= start)
+            if len(page) < RECEIPTS_PAGE_SIZE:
+                break
+            if start is not None and page[-1].date_time.date() < start:
+                break
+            if not whole_list and any(summary.id in known for summary in page):
+                break
+            offset += len(page)
+        queued = with_pending(data, found)
+        return replace(queued, history_done=self._settings.history) if whole_list else queued
+
+    async def _read_queued(self, data: ArchiveData) -> ArchiveData:
+        """Read a batch of queued receipts in full. What was read stays read when a later one fails."""
+        read: list[Receipt] = []
+        unreadable: set[str] = set()
+        for summary in data.pending[:RECEIPT_DETAILS_PER_REFRESH]:
+            try:
+                receipt = await self._client.async_receipt(summary.id)
+            except AhDataError as err:
+                # The API answers, but not as expected: trying again gives the same. A new history choice retries it.
+                _LOGGER.warning("Skipping AH receipt of %s that could not be read: %s", summary.date_time.date(), err)
+                unreadable.add(summary.id)
+                continue
+            except AhAuthError:
+                raise
+            except AhError as err:
+                _LOGGER.warning("Could not read AH receipts, trying again later: %s", err)
+                break
+            # The list knows the store and the time, the details may not
+            read.append(replace(receipt, store=summary.store, date_time=summary.date_time))
+        if read:
+            _LOGGER.debug("Read %d receipts, %d still queued", len(read), len(data.pending) - len(read))
+        updated = with_receipts(data, read)
+        if unreadable:
+            updated = replace(updated, pending=tuple(s for s in updated.pending if s.id not in unreadable))
+        return updated
+
+    async def async_set_category(self, product_key: str, category: str | None) -> None:
+        """The user's category of a product; None goes back to the automatic one."""
+        data = await self._async_load()
+        overrides = {key: value for key, value in data.overrides.items() if key != product_key}
+        if category:
+            overrides[product_key] = category
+        self._archived = replace(data, overrides=overrides)
+        await self._archive.async_save(self._archived)
+        self.async_set_updated_data(self._analyse())
+
+    @callback
+    def async_reanalyse(self) -> None:
+        if self._archived is not None:
+            self.async_set_updated_data(self._analyse())
+
+
+# The parts of one account the household takes together
+type AccountSources = tuple[AccountCoordinator, ReceiptsCoordinator, ProductsCoordinator | None]
+
+
+class HouseholdCoordinator(DataUpdateCoordinator[Insights]):
+    """The receipts of all accounts together. It asks no API: it follows the other coordinators."""
+
+    def __init__(
+        self,
+        hass: HomeAssistant,
+        entry: ConfigEntry,
+        bonus: BonusCoordinator,
+        accounts: Callable[[], list[AccountSources]],
+        settings: Settings,
+    ) -> None:
+        super().__init__(hass, _LOGGER, name=f"{DOMAIN} household", config_entry=entry, update_interval=None)
+        self._bonus = bonus
+        self._accounts = accounts
+        self._settings = settings
+
+    async def _async_update_data(self) -> Insights:
+        return self._analyse()
+
+    def _analyse(self) -> Insights:
+        accounts = self._accounts()
+        archive = merge_archives([receipts.archived for _account, receipts, _products in accounts])
+        activated = unique_offers(offer for account, _receipts, _products in accounts for offer in _activated(account))
+        products = unique_products(product for *_rest, coordinator in accounts for product in _products(coordinator))
+        return analyse(
+            archive, products, _promotions(self._bonus), activated, dt_util.now().date(), self._settings.shopping_advice
+        )
+
+    @callback
+    def async_reanalyse(self) -> None:
+        self.async_set_updated_data(self._analyse())

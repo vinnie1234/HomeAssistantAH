@@ -1,0 +1,106 @@
+{
+  "bonusPromotions": [
+    {
+      "id": "p-eggs",
+      "title": "AH Scharrel eieren",
+      "subtitle": "Alle AH eieren",
+      "category": "Zuivel, eieren",
+      "rawPromotionLabels": [
+        {
+          "defaultDescription": "2e halve prijs"
+        }
+      ],
+      "activationStatus": null,
+      "segmentType": null,
+      "promotionType": "NATIONAL",
+      "periodStart": "2026-12-21",
+      "periodEnd": "2026-12-27",
+      "price": {
+        "now": {
+          "amount": 2.99
+        },
+        "was": {
+          "amount": 3.99
+        }
+      },
+      "product": {
+        "id": 111
+      },
+      "images": [
+        {
+          "url": "https://example.com/i.png"
+        }
+      ],
+      "webPath": "/bonus/p-eggs",
+      "storeOnly": false
+    },
+    {
+      "id": "p-coffee",
+      "title": "Douwe Egberts koffiebonen",
+      "subtitle": null,
+      "category": "Zuivel, eieren",
+      "rawPromotionLabels": [
+        {
+          "defaultDescription": "25% korting"
+        }
+      ],
+      "activationStatus": null,
+      "segmentType": null,
+      "promotionType": "NATIONAL",
+      "periodStart": "2026-12-21",
+      "periodEnd": "2026-12-27",
+      "price": {
+        "now": {
+          "amount": 2.99
+        },
+        "was": {
+          "amount": 3.99
+        }
+      },
+      "product": {
+        "id": 111
+      },
+      "images": [
+        {
+          "url": "https://example.com/i.png"
+        }
+      ],
+      "webPath": "/bonus/p-coffee",
+      "storeOnly": false
+    },
+    {
+      "id": "p-personal",
+      "title": "Jouw persoonlijke kaas",
+      "subtitle": null,
+      "category": "Zuivel, eieren",
+      "rawPromotionLabels": [
+        {
+          "defaultDescription": "2e halve prijs"
+        }
+      ],
+      "activationStatus": null,
+      "segmentType": null,
+      "promotionType": "PERSONAL",
+      "periodStart": "2026-12-21",
+      "periodEnd": "2026-12-27",
+      "price": {
+        "now": {
+          "amount": 2.99
+        },
+        "was": {
+          "amount": 3.99
+        }
+      },
+      "product": {
+        "id": 111
+      },
+      "images": [
+        {
+          "url": "https://example.com/i.png"
+        }
+      ],
+      "webPath": "/bonus/p-personal",
+      "storeOnly": false
+    }
+  ]
+}

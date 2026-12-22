@@ -1,0 +1,62 @@
+refresh:
+
+set_category:
+  fields:
+    product:
+      required: true
+      example: "AH Scharrel eieren M"
+      selector:
+        text:
+    category:
+      example: "Zuivel, eieren"
+      selector:
+        text:
+
+get_receipts:
+  fields:
+    person:
+      selector:
+        entity:
+          domain: person
+    since:
+      selector:
+        date:
+    until:
+      selector:
+        date:
+    limit:
+      default: 100
+      selector:
+        number:
+          min: 1
+          max: 5000
+          mode: box
+
+get_receipt:
+  fields:
+    receipt_id:
+      required: true
+      selector:
+        text:
+
+get_previously_bought:
+  fields:
+    person:
+      selector:
+        entity:
+          domain: person
+    in_bonus:
+      default: false
+      selector:
+        boolean:
+
+get_product:
+  fields:
+    product_id:
+      required: true
+      example: 1525
+      selector:
+        number:
+          min: 1
+          max: 99999999
+          mode: box

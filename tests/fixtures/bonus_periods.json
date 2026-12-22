@@ -1,0 +1,12 @@
+{
+  "bonusPeriods": [
+    {
+      "startDate": "2026-12-21",
+      "endDate": "2026-12-27"
+    },
+    {
+      "startDate": "2026-12-28",
+      "endDate": "2027-01-03"
+    }
+  ]
+}

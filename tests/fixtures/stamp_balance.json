@@ -1,0 +1,25 @@
+{
+  "purchaseStampBalance": {
+    "points": {
+      "totalPoints": 530,
+      "currentBookletPoints": 50,
+      "fullBooklets": 1
+    },
+    "money": {
+      "invested": {
+        "amount": 48.0
+      },
+      "interest": {
+        "amount": 2.4
+      },
+      "payout": {
+        "amount": 50.4
+      }
+    },
+    "constants": {
+      "fullBookletTarget": {
+        "points": 490
+      }
+    }
+  }
+}

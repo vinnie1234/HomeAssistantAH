@@ -1,0 +1,165 @@
+# Albert Heijn voor Home Assistant
+
+[English version](README.md)
+
+Een [HACS](https://hacs.xyz)-integratie voor Albert Heijn. Je ziet de bonus, je persoonlijke Bonus Box, koopzegels,
+berichten en je favoriete winkel. Elke kassabon wordt regel voor regel uitgelezen. Daarmee rekent de integratie uit
+wat je uitgeeft en bespaart, en aan welke categorieën. Ook leert hij je koopgewoontes, zodat hij advies kan geven wat
+je moet halen, rekening houdend met de bonus van deze week.
+
+Dit is een onofficieel project. Het is niet gemaakt, goedgekeurd of ondersteund door Albert Heijn. Het gebruikt de
+API van de AH-app, en die kan Albert Heijn op elk moment veranderen.
+
+## Wat het doet
+
+- **Eén huishouden, meerdere accounts.** De integratie is het huishouden. Elk AH-account voeg je daaraan toe en kun
+  je aan een persoon koppelen. De landelijke bonus wordt één keer voor het hele huishouden gelezen. Een kassabon die
+  in twee accounts staat (een gedeelde bonuskaart) telt één keer.
+- **Bonus:** de bonusweek en alle aanbiedingen van de week, met label, prijs, plaatje en link.
+- **Bonus Box:** je persoonlijke aanbiedingen en welke je hebt geactiveerd.
+- **Account:** naam, contactgegevens, bonuskaart, Air Miles-kaart, AH Premium, ongelezen berichten, koopzegels met
+  boekjes, rente en uitbetaling, en je favoriete winkel met openingstijden. Een binaire sensor zegt of de winkel nu
+  open is.
+- **Kassabonnen:** elke bon wordt regel voor regel gelezen en bewaard in een archief in Home Assistant. Er wordt niets
+  weggegooid. De eerste keer kan hij ook oudere bonnen ophalen, zo ver terug als je kiest.
+- **Uitgaven en besparing:** uitgegeven deze week en deze maand, gemiddelden, de grootste categorie, en wat je deze
+  maand, dit jaar en in totaal bespaard hebt. Wat je bespaart met de Bonus Box en persoonlijke aanbiedingen staat er
+  apart bij.
+- **Categorieën:** de eigen categorie van AH voor elk product dat je eerder kocht, met een lijst trefwoorden als
+  reserve. Je kunt zelf een categorie kiezen met `albert_heijn.set_category`.
+- **Boodschappenadvies:** de integratie leert hoe vaak je elk product koopt. Eieren die je elke week haalt, worden
+  elke week geadviseerd. Eieren die je alleen in de bonus haalt, worden alleen geadviseerd als ze in de bonus zijn.
+  Een product dat je regelmatig koopt en dat nu in de bonus is en bijna op, wordt geadviseerd om in te slaan.
+  Geactiveerde Bonus Box-aanbiedingen staan er ook op.
+- **Eerder gekocht:** de producten die je eerder kocht, met plaatje, prijs en of ze nu in de bonus zijn.
+- **Productgegevens:** alles wat AH van een product weet (ingrediënten, allergenen, voeding, herkomst, plaatjes).
+- **Alles is aan en uit te zetten:** kassabonnen uitlezen, boodschappenadvies en eerder gekochte producten.
+
+## Installeren
+
+1. Voeg in HACS `https://github.com/vinnie1234/HomeAssistantAH` toe als eigen repository van het type *Integratie*.
+2. Installeer *Albert Heijn* en herstart Home Assistant.
+3. Ga naar *Instellingen → Apparaten & diensten → Integratie toevoegen → Albert Heijn*.
+
+## Inloggen
+
+Albert Heijn heeft geen login voor andere apps, dus de integratie logt in zoals de AH-app dat doet. Als je de
+integratie of een account toevoegt, biedt het eerste scherm twee manieren om in te loggen. Vul er één in.
+
+### A. Met het inlogadres, direct in Home Assistant
+
+1. Klik op het scherm op de link naar de inlogpagina van AH. Druk vóór het inloggen op **F12** en open het tabblad
+   **Console**.
+2. Log in met het AH-account dat je wilt toevoegen.
+3. De pagina blijft daarna leeg of toont een fout. Dat hoort zo: AH stuurt de browser door naar de app, op een adres
+   dat begint met `appie://login-exit?code=`, en dat kan een computer niet openen.
+4. In de console staat een rode regel zoals
+   `Failed to launch 'appie://login-exit?code=...' because the scheme does not have a registered handler.`
+   Kopieer het adres tussen de aanhalingstekens. In Firefox staat het op de foutpagina, of in het tabblad
+   **Netwerk** van F12.
+5. Plak het bij **Inlogadres of code** en ga verder. Alleen de code mag ook.
+
+De code werkt één keer en maar een paar minuten, dus plak hem meteen. Is hij verlopen, log dan opnieuw in.
+
+### B. Met een refresh token uit het inlogscript
+
+Handig als je het adres niet onder tijdsdruk wilt overnemen, of als je Home Assistant op een andere computer
+instelt dan waarop je inlogt. Je hebt alleen Python 3.11 of nieuwer nodig.
+
+1. Download de repository (of alleen `scripts/ah_login.py` en `custom_components/albert_heijn/const.py`, in dezelfde
+   mappen).
+2. Draai het vanuit de hoofdmap van de repository:
+
+   ```bash
+   python scripts/ah_login.py
+   ```
+
+3. Het script opent de inlogpagina van AH en legt, net als hierboven, uit hoe je het adres
+   `appie://login-exit?code=...` kopieert. Plak het in het script.
+4. Het script geeft een refresh token. Plak dat bij **Refresh token** in Home Assistant en ga verder.
+
+Een refresh token werkt één keer. Home Assistant haalt er zijn eigen tokens mee op, dus plak het op één plek. Draai
+het script opnieuw als je een nieuw token nodig hebt.
+
+### Na het inloggen
+
+1. Kies van welke persoon het account is. Dat is optioneel en kun je later wijzigen.
+2. Bij het toevoegen van de integratie: kies wat hij moet doen en hoe ver terug hij kassabonnen moet lezen (zie
+   [Opties](#opties)).
+
+Daarna houdt de integratie zelf zijn login bij. Weigert AH die ooit, dan vraagt Home Assistant je om opnieuw in te
+loggen, op dezelfde twee manieren.
+
+### Meer accounts
+
+Open de integratie en kies **AH-account toevoegen**. Elk account van het huishouden voeg je op dezelfde manier toe
+en kun je aan een eigen persoon koppelen. Een account aan een andere persoon koppelen of opnieuw laten inloggen doe
+je met **Persoon of login wijzigen** bij het account.
+
+## Opties
+
+Open de integratie en kies *Configureren*:
+
+| Optie | Wat het doet |
+| --- | --- |
+| Kassabonnen uitlezen | Elke kassabon lezen: uitgaven, besparing, categorieën, het bonnetjesarchief. |
+| Kassabonnen terug lezen tot | De eerste keer ook oudere bonnen lezen: alleen nieuwe, 3, 6, 12 of 24 maanden, of alles. Dat gebeurt op de achtergrond, 25 per 2 minuten. Kies je later verder terug, dan worden de ontbrekende alsnog gelezen. |
+| Boodschappenadvies | Je koopgewoontes leren en advies geven wat je moet halen. |
+| Eerder gekochte producten | De producten lezen die je eerder kocht, met plaatjes en bonus. Maakt ook de categorieën beter. |
+
+## Entiteiten
+
+Het apparaat van het huishouden heeft de bonus, en de uitgaven en het advies van alle accounts samen. Elk account
+heeft een eigen apparaat met de gegevens van dat account en de eigen uitgaven en het eigen advies.
+
+| Entiteit | Huishouden | Account |
+| --- | :-: | :-: |
+| Bonusweek, Bonusaanbiedingen | ✓ | |
+| Account, Bonuskaart, Ongelezen berichten, Koopzegels, Favoriete winkel, Bonus Box geactiveerd | | ✓ |
+| AH Premium, Favoriete winkel open (binaire sensoren) | | ✓ |
+| Eerder gekocht in de bonus | | ✓ |
+| Uitgegeven deze week, Uitgegeven deze maand, Grootste categorie deze maand | ✓ | ✓ |
+| Bespaard deze maand, Bespaard dit jaar, Totaal bespaard | ✓ | ✓ |
+| Kassabonnen, Laatste kassabon, Vaste winkel | ✓ | ✓ |
+| Boodschappenadvies, Koopgewoonten | ✓ | ✓ |
+
+Lijsten (aanbiedingen, advies, gewoontes, regels van een bon) staan in de attributen, met plaatjes waar AH die heeft.
+Ze worden niet in de geschiedenis bewaard, zodat de database klein blijft.
+
+## Services
+
+| Service | Wat het doet |
+| --- | --- |
+| `albert_heijn.refresh` | Alles nu lezen. |
+| `albert_heijn.set_category` | Een product in een eigen categorie zetten, voor elk account. Een lege categorie gaat terug naar de automatische. |
+| `albert_heijn.get_receipts` | Alle bewaarde kassabonnen, nieuwste eerst, van het huishouden of van één persoon, eventueel tussen twee datums. Geeft data terug. |
+| `albert_heijn.get_receipt` | Eén kassabon met alle regels, categorieën en plaatjes van de producten. Geeft data terug. |
+| `albert_heijn.get_previously_bought` | De producten die je eerder kocht, eventueel alleen die in de bonus. Geeft data terug. |
+| `albert_heijn.get_product` | Alles wat AH van een product weet. Geeft data terug. |
+
+Voorbeeld, in *Ontwikkelhulpmiddelen → Acties*:
+
+```yaml
+action: albert_heijn.get_receipts
+data:
+  since: "2026-01-01"
+response_variable: receipts
+```
+
+## Ontwikkelen
+
+```bash
+python -m venv .venv && . .venv/bin/activate
+pip install -r requirements_test.txt
+bash scripts/check.sh   # ruff, opmaak en de tests
+```
+
+`scripts/probe.py` draait elke query van de integratie één keer tegen de echte API en toont de structuur van de
+antwoorden: veldnamen, types en lengtes van lijsten, nooit je gegevens. Log ervoor in met
+`python scripts/ah_login.py --env`, dat een refresh token in `.env` zet (niet in git), en draai dan
+`python scripts/probe.py`. Met `--record` bewaart het ook de ruwe antwoorden in `scripts/probe_output/` (niet in git)
+om testdata van te maken; daar staan wel je gegevens in.
+
+## Licentie
+
+MIT

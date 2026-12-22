@@ -1,0 +1,145 @@
+"""Habits and shopping advice: what is bought regularly, and what only in the bonus."""
+
+from __future__ import annotations
+
+from datetime import timedelta
+
+from custom_components.albert_heijn.categories import build_index
+from custom_components.albert_heijn.habits import (
+    REASON_BONUS,
+    REASON_BONUS_BOX,
+    REASON_DUE,
+    REASON_STOCK_UP,
+    advise,
+    find_habits,
+    matching_promotion,
+)
+from custom_components.albert_heijn.models import Promotion
+
+from .conftest import TODAY, product, receipt, weekly_receipts
+
+INDEX = build_index((), {})
+
+
+def offer(offer_id: str, title: str, subtitle: str | None = None, status: str | None = None) -> Promotion:
+    return Promotion(
+        id=offer_id,
+        title=title,
+        subtitle=subtitle,
+        category=None,
+        label="2e halve prijs",
+        activation_status=status,
+        segment_type=None,
+        promotion_type=None,
+        period_start=TODAY,
+        period_end=TODAY + timedelta(days=5),
+        price_now=None,
+        price_was=None,
+        product_ids=(),
+        image_url=None,
+        web_path=None,
+        store_only=False,
+    )
+
+
+EGGS = offer("eggs", "AH Scharrel eieren", "Alle AH eieren")
+COLA = offer("cola", "Coca-Cola Zero", "2 flessen")
+
+
+def habits_by_name(receipts=None, today=TODAY):
+    found = find_habits(tuple(receipts or weekly_receipts()), INDEX, today)
+    return {habit.name: habit for habit in found}
+
+
+def test_weekly_eggs_are_a_regular_habit() -> None:
+    eggs = habits_by_name()["AH SCHARREL EIEREN M"]
+    assert eggs.interval_days == 7
+    assert eggs.regular
+    assert not eggs.bonus_buyer
+    assert eggs.times_bought == 6
+    assert eggs.next_due == TODAY
+    assert eggs.usual_price == 3.49
+
+
+def test_cola_bought_only_with_a_discount_is_a_bonus_habit() -> None:
+    cola = habits_by_name()["COCA-COLA ZERO 1,5L"]
+    assert cola.interval_days == 14
+    assert cola.bonus_buyer
+
+
+def test_weekly_eggs_are_advised_every_week_even_without_a_bonus() -> None:
+    advice = advise(tuple(habits_by_name().values()), (), (), TODAY)
+    assert [(item.name, item.reason) for item in advice] == [("AH SCHARREL EIEREN M", REASON_DUE)]
+
+
+def test_bonus_only_cola_is_advised_only_when_it_is_in_the_bonus() -> None:
+    habits = tuple(habits_by_name().values())
+    assert "COCA-COLA ZERO 1,5L" not in {item.name for item in advise(habits, (EGGS,), (), TODAY)}
+
+    advice = {item.name: item for item in advise(habits, (COLA,), (), TODAY)}
+    assert advice["COCA-COLA ZERO 1,5L"].reason == REASON_BONUS
+    assert advice["COCA-COLA ZERO 1,5L"].promotion == COLA
+
+
+def test_bonus_only_cola_is_advised_when_ah_says_the_product_is_in_the_bonus() -> None:
+    index = build_index((product(7, "Coca-Cola Zero 1,5 liter", bonus="2 voor 3,00"),), {})
+    habits = find_habits(tuple(weekly_receipts()), index, TODAY)
+    advice = {item.name: item for item in advise(habits, (), (), TODAY)}
+    cola = advice["COCA-COLA ZERO 1,5L"]
+    assert cola.reason == REASON_BONUS
+    assert cola.bonus_label == "2 voor 3,00"
+    assert cola.image_url == "https://example.com/7.png"
+
+
+def test_due_advice_names_the_offer_when_there_is_one() -> None:
+    advice = {item.name: item for item in advise(tuple(habits_by_name().values()), (EGGS,), (), TODAY)}
+    assert advice["AH SCHARREL EIEREN M"].reason == REASON_DUE
+    assert advice["AH SCHARREL EIEREN M"].promotion == EGGS
+
+
+def test_stock_up_on_a_regular_product_in_the_bonus_that_is_due_soon() -> None:
+    # The last eggs were bought two days ago: due in five days
+    habits = tuple(habits_by_name(weekly_receipts(today=TODAY + timedelta(days=5))).values())
+    assert [item.reason for item in advise(habits, (), (), TODAY)] == []
+    advice = advise(habits, (EGGS,), (), TODAY)
+    assert [(item.name, item.reason) for item in advice] == [("AH SCHARREL EIEREN M", REASON_STOCK_UP)]
+
+
+def test_a_product_not_bought_for_a_long_time_is_no_habit_anymore() -> None:
+    # More than three intervals: eggs weekly, cola every other week
+    assert habits_by_name(today=TODAY + timedelta(weeks=6)) == {}
+
+
+def test_fewer_than_three_purchases_are_no_habit() -> None:
+    assert habits_by_name(weekly_receipts(weeks=2)) == {}
+
+
+def test_deposit_lines_are_no_products() -> None:
+    receipts = [
+        receipt(f"d{week}", TODAY - timedelta(weeks=week), [("STATIEGELD", 0.25, False)]) for week in range(1, 5)
+    ]
+    assert habits_by_name(receipts) == {}
+
+
+def test_two_lines_of_one_product_on_a_day_are_one_purchase() -> None:
+    receipts = weekly_receipts()
+    receipts.append(receipt("extra", receipts[-1].date_time.date(), [("AH Scharrel eieren M 10 st", 3.49, False)]))
+    eggs = habits_by_name(receipts)["AH Scharrel eieren M 10 st"]
+    assert eggs.times_bought == 6
+    assert eggs.usual_quantity == 1
+
+
+def test_activated_bonus_box_offers_are_advised_once() -> None:
+    habits = tuple(habits_by_name().values())
+    box_eggs = offer("eggs", "AH Scharrel eieren", status="ACTIVATED")
+    milk = offer("milk", "AH Halfvolle melk", status="ACTIVATED")
+    advice = advise(habits, (box_eggs,), (box_eggs, milk), TODAY)
+    assert [(item.name, item.reason) for item in advice] == [
+        ("AH SCHARREL EIEREN M", REASON_DUE),
+        ("AH Halfvolle melk", REASON_BONUS_BOX),
+    ]
+
+
+def test_matching_promotion_needs_enough_of_the_product() -> None:
+    assert matching_promotion("AH SCHARREL EIEREN M", (COLA, EGGS)) == EGGS
+    assert matching_promotion("AH HALFVOLLE MELK", (COLA, EGGS)) is None

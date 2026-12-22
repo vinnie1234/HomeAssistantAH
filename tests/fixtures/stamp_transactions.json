@@ -1,0 +1,14 @@
+{
+  "purchaseStampTransactions": {
+    "pagination": {
+      "key": null
+    },
+    "transactions": [
+      {
+        "amount": 12,
+        "dateTime": "2026-12-19T10:15:00+01:00",
+        "type": "PURCHASE"
+      }
+    ]
+  }
+}

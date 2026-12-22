@@ -1,0 +1,55 @@
+{
+  "posReceiptDetails": {
+    "id": "r2",
+    "transaction": {
+      "dateTime": "2026-12-19T11:00:00+01:00"
+    },
+    "products": [
+      {
+        "name": "AH SCHARREL EIEREN M",
+        "quantity": 1,
+        "amount": {
+          "amount": 3.49
+        }
+      },
+      {
+        "name": "AH HALFVOLLE MELK",
+        "quantity": 2,
+        "amount": {
+          "amount": 2.38
+        }
+      },
+      {
+        "name": "STATIEGELD",
+        "quantity": 1,
+        "amount": {
+          "amount": 0.15
+        }
+      },
+      {
+        "name": "",
+        "quantity": 1,
+        "amount": {
+          "amount": 1
+        }
+      }
+    ],
+    "discounts": [
+      {
+        "name": "BONUS AH SCHARREL EIEREN",
+        "amount": {
+          "amount": -0.87
+        }
+      }
+    ],
+    "discountTotal": {
+      "amount": -0.87
+    },
+    "total": {
+      "amount": 8.1
+    },
+    "discountPersonal": {
+      "amount": -0.5
+    }
+  }
+}

@@ -1,0 +1,31 @@
+{
+  "member": {
+    "id": 1001,
+    "name": {
+      "first": "Sam",
+      "last": "Tester"
+    },
+    "emailAddress": "sam@example.com",
+    "phoneNumber": "0600000000",
+    "dateOfBirth": "1990-01-01",
+    "gender": "UNKNOWN",
+    "familySize": 2,
+    "address": {
+      "street": "Teststraat",
+      "houseNumber": 1,
+      "houseNumberExtra": null,
+      "postalCode": "1000AA",
+      "city": "Testdorp",
+      "countryCode": "NLD"
+    },
+    "cards": {
+      "bonus": "2620000000001",
+      "airmiles": "1234567890",
+      "gall": null
+    },
+    "memberships": [
+      "PREMIUM"
+    ],
+    "isB2B": false
+  }
+}

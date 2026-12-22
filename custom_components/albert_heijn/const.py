@@ -1,0 +1,120 @@
+"""Constants of the Albert Heijn integration."""
+
+DOMAIN = "albert_heijn"
+
+# --- The API of the AH app (found in the Android app, version 9.51.0) ---
+API_BASE_URL = "https://api.ah.nl"
+GRAPHQL_URL = f"{API_BASE_URL}/graphql"
+TOKEN_URL = f"{API_BASE_URL}/mobile-auth/v1/auth/token"
+REFRESH_URL = f"{API_BASE_URL}/mobile-auth/v1/auth/token/refresh"
+CLIENT_ID = "appie"
+# The app's own login page. After logging in the browser is sent to the app's redirect URI with a code,
+# which a browser on a computer cannot open: the user copies that address into the config flow.
+LOGIN_REDIRECT_URI = "appie://login-exit"
+LOGIN_URL = (
+    "https://login.ah.nl/secure/oauth/authorize"
+    f"?client_id={CLIENT_ID}&redirect_uri={LOGIN_REDIRECT_URI}&response_type=code"
+)
+APP_VERSION = "9.51.0"
+# The headers the app sends with every request
+CLIENT_HEADERS = {
+    "User-Agent": f"Appie/{APP_VERSION}",
+    "X-Application": "AHWEBSHOP",
+    "x-client-name": "appie-android",
+    "x-client-version": APP_VERSION,
+    "x-client-platform-type": "Android",
+}
+API_TIMEOUT_SECONDS = 20
+# An access token is refreshed this long before it runs out
+TOKEN_REFRESH_MARGIN_SECONDS = 300
+
+# --- Config entry: one household, with an AH account per subentry ---
+SUBENTRY_ACCOUNT = "account"
+CONF_ACCESS_TOKEN = "access_token"
+CONF_REFRESH_TOKEN = "refresh_token"
+CONF_EXPIRES_AT = "expires_at"
+CONF_MEMBER_ID = "member_id"
+CONF_LOGIN_CODE = "login_code"
+# Logging in with a refresh token instead, for example one from scripts/ah_login.py
+CONF_LOGIN_TOKEN = "login_token"
+# The person the account belongs to (optional)
+CONF_PERSON = "person"
+
+# --- Refresh ---
+SCAN_INTERVAL_ACCOUNT_MIN = 30
+SCAN_INTERVAL_BONUS_HOURS = 3
+SCAN_INTERVAL_RECEIPTS_HOURS = 2
+SCAN_INTERVAL_PRODUCTS_HOURS = 6
+# While older receipts are still being read, the receipts refresh this often
+SCAN_INTERVAL_BACKFILL_MIN = 2
+# Receipts per page of the receipt list, and how many new receipts are read in full per refresh
+RECEIPTS_PAGE_SIZE = 50
+RECEIPT_DETAILS_PER_REFRESH = 25
+# A guard against a list that never ends: no account has this many receipts
+RECEIPTS_MAX = 10_000
+PREVIOUSLY_BOUGHT_SIZE = 1000
+STAMP_TRANSACTIONS_LIMIT = 20
+MESSAGES_LIMIT = 20
+
+# --- Bonus ---
+# PromotionsFilterSet of the app's personal Bonus Box
+FILTER_BONUS_BOX = "BONUS_BOX"
+# Offers of these types are of one account: the household's bonus list leaves them out, the account has them
+PERSONAL_PROMOTION_TYPES = frozenset({"PERSONAL", "PERSONAL_BONUS", "BONUS_BOX"})
+# The subscription type of AH Premium
+SUBSCRIPTION_PREMIUM = "PREMIUM"
+
+# --- Receipt archive (Home Assistant storage, per account) ---
+STORE_VERSION = 1
+STORE_KEY_PREFIX = f"{DOMAIN}_receipts"
+
+# --- Options of the household ---
+CONF_READ_RECEIPTS = "read_receipts"
+CONF_SHOPPING_ADVICE = "shopping_advice"
+CONF_PREVIOUSLY_BOUGHT = "previously_bought"
+# How far back the receipts are read when an account is added: "none", a number of months, or "all"
+CONF_HISTORY = "history"
+HISTORY_NONE = "none"
+HISTORY_ALL = "all"
+HISTORY_CHOICES = (HISTORY_NONE, "3", "6", "12", "24", HISTORY_ALL)
+DEFAULT_OPTIONS = {
+    CONF_READ_RECEIPTS: True,
+    CONF_SHOPPING_ADVICE: True,
+    CONF_PREVIOUSLY_BOUGHT: True,
+    CONF_HISTORY: "12",
+}
+
+# --- Shopping habits ---
+# A product needs this many purchases on different days before it has a habit
+HABIT_MIN_PURCHASES = 3
+# A habit is regular when the spread of its intervals (coefficient of variation) stays below this
+HABIT_REGULARITY_MAX_CV = 0.6
+# Bought with a bonus discount at least this share of the times: someone who waits for the bonus
+BONUS_BUYER_MIN_SHARE = 0.7
+# A product is due from this share of its usual interval on
+DUE_SHARE = 0.85
+# In the bonus now and due within this many days: buy it now, while it is cheap
+STOCK_UP_DAYS = 7
+# A habit not followed for this many intervals has stopped
+HABIT_LAPSED_INTERVALS = 3
+ADVICE_LIMIT = 30
+
+# Products in a sensor attribute; the services give all of them
+ATTRIBUTE_PRODUCTS_LIMIT = 50
+
+# --- Services ---
+SERVICE_REFRESH = "refresh"
+SERVICE_SET_CATEGORY = "set_category"
+SERVICE_GET_RECEIPTS = "get_receipts"
+SERVICE_GET_RECEIPT = "get_receipt"
+SERVICE_GET_PREVIOUSLY_BOUGHT = "get_previously_bought"
+SERVICE_GET_PRODUCT = "get_product"
+ATTR_PRODUCT = "product"
+ATTR_CATEGORY = "category"
+ATTR_PERSON = "person"
+ATTR_SINCE = "since"
+ATTR_UNTIL = "until"
+ATTR_LIMIT = "limit"
+ATTR_RECEIPT_ID = "receipt_id"
+ATTR_PRODUCT_ID = "product_id"
+ATTR_IN_BONUS = "in_bonus"

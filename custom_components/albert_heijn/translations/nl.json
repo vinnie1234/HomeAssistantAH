@@ -1,0 +1,331 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Inloggen bij Albert Heijn",
+        "description": "Log in op een van deze twee manieren. Vul er één in.\n\n**A. Met het inlogadres**\n1. Open de [inlogpagina van AH]({login_url}). Druk vóór het inloggen op F12 en open het tabblad **Console**.\n2. Log in met het account dat je wilt toevoegen. De pagina blijft daarna leeg of toont een fout; dat hoort zo.\n3. In de console staat een rode regel met `appie://login-exit?code=...`. Kopieer dat adres en plak het bij **Inlogadres of code**. De code werkt één keer en maar een paar minuten.\n\n**B. Met een refresh token**\nDraai `python scripts/ah_login.py` uit de repository. Het script opent de inlogpagina, vraagt om het adres en geeft je een refresh token. Plak dat bij **Refresh token**.",
+        "data": {
+          "login_code": "Inlogadres of code",
+          "login_token": "Refresh token"
+        },
+        "data_description": {
+          "login_code": "Het hele adres `appie://login-exit?code=...`, of alleen de code.",
+          "login_token": "Het token dat scripts/ah_login.py geeft. Het werkt één keer."
+        }
+      },
+      "person": {
+        "title": "Van wie is dit account?",
+        "description": "Ingelogd als **{name}**. Koppel het account aan een persoon om het op diens naam te zien. Je kunt dit later wijzigen.",
+        "data": {
+          "person": "Persoon"
+        },
+        "data_description": {
+          "person": "Optioneel. Accounts van dezelfde persoon of van het huishouden kun je aan dezelfde persoon koppelen."
+        }
+      },
+      "reauth_confirm": {
+        "title": "Opnieuw inloggen bij Albert Heijn",
+        "description": "De login van een van de accounts ({accounts}) werkt niet meer. Log opnieuw in met dat account.\n\nLog in op een van deze twee manieren. Vul er één in.\n\n**A. Met het inlogadres**\n1. Open de [inlogpagina van AH]({login_url}). Druk vóór het inloggen op F12 en open het tabblad **Console**.\n2. Log in met het account dat je wilt toevoegen. De pagina blijft daarna leeg of toont een fout; dat hoort zo.\n3. In de console staat een rode regel met `appie://login-exit?code=...`. Kopieer dat adres en plak het bij **Inlogadres of code**. De code werkt één keer en maar een paar minuten.\n\n**B. Met een refresh token**\nDraai `python scripts/ah_login.py` uit de repository. Het script opent de inlogpagina, vraagt om het adres en geeft je een refresh token. Plak dat bij **Refresh token**.",
+        "data": {
+          "login_code": "Inlogadres of code",
+          "login_token": "Refresh token"
+        },
+        "data_description": {
+          "login_code": "Het hele adres `appie://login-exit?code=...`, of alleen de code.",
+          "login_token": "Het token dat scripts/ah_login.py geeft. Het werkt één keer."
+        }
+      },
+      "options": {
+        "title": "Wat moet de integratie doen?",
+        "description": "Je kunt dit later aanpassen in de opties van de integratie.",
+        "data": {
+          "read_receipts": "Kassabonnen uitlezen",
+          "history": "Kassabonnen terug lezen tot",
+          "shopping_advice": "Koopadvies",
+          "previously_bought": "Eerder gekochte producten"
+        },
+        "data_description": {
+          "read_receipts": "Lees elke kassabon regel voor regel: uitgaven, besparing, categorieën en je bonnetjesarchief.",
+          "history": "Lees de eerste keer ook oudere kassabonnen, tot zo ver terug. Ze worden op de achtergrond in delen gelezen.",
+          "shopping_advice": "Leer je koopgewoontes en geef advies wat je moet halen, met de bonus van deze week.",
+          "previously_bought": "Lees de producten die je eerder kocht, met plaatje, prijs en of ze in de bonus zijn."
+        }
+      }
+    },
+    "error": {
+      "no_code": "In wat je plakte staat geen inlogcode. Plak het hele adres dat begint met appie://login-exit?code=.",
+      "invalid_code": "AH heeft de code niet geaccepteerd. Een code werkt één keer en maar een paar minuten: log opnieuw in en plak het nieuwe adres meteen.",
+      "cannot_connect": "Albert Heijn is niet bereikbaar. Probeer het zo nog eens.",
+      "no_login": "Vul het inlogadres (of de code) in, of een refresh token.",
+      "two_logins": "Vul één van de twee in: het inlogadres of een refresh token, niet allebei.",
+      "invalid_token": "AH heeft het refresh token niet geaccepteerd. Een token werkt één keer: draai scripts/ah_login.py opnieuw en plak het nieuwe token."
+    },
+    "abort": {
+      "already_configured": "Albert Heijn is al toegevoegd. Voeg er meer accounts aan toe met **AH-account toevoegen**.",
+      "reauth_successful": "Je bent weer ingelogd.",
+      "wrong_account": "Je hebt ingelogd met een ander AH-account dan dat van deze integratie."
+    }
+  },
+  "entity": {
+    "sensor": {
+      "member": {
+        "name": "Account"
+      },
+      "bonus_card": {
+        "name": "Bonuskaart"
+      },
+      "unread_messages": {
+        "name": "Ongelezen berichten"
+      },
+      "stamps": {
+        "name": "Koopzegels"
+      },
+      "store": {
+        "name": "Favoriete winkel"
+      },
+      "bonus_week": {
+        "name": "Bonusweek"
+      },
+      "bonus_offers": {
+        "name": "Bonusaanbiedingen"
+      },
+      "bonus_box": {
+        "name": "Bonus Box geactiveerd"
+      },
+      "spending_week": {
+        "name": "Uitgegeven deze week"
+      },
+      "spending_month": {
+        "name": "Uitgegeven deze maand"
+      },
+      "saved_month": {
+        "name": "Bespaard deze maand"
+      },
+      "top_category": {
+        "name": "Grootste categorie deze maand"
+      },
+      "last_receipt": {
+        "name": "Laatste kassabon"
+      },
+      "usual_store": {
+        "name": "Vaste winkel"
+      },
+      "shopping_advice": {
+        "name": "Boodschappenadvies"
+      },
+      "habits": {
+        "name": "Koopgewoonten"
+      },
+      "saved_year": {
+        "name": "Bespaard dit jaar"
+      },
+      "saved_total": {
+        "name": "Totaal bespaard"
+      },
+      "receipts": {
+        "name": "Kassabonnen"
+      },
+      "bought_before_in_bonus": {
+        "name": "Eerder gekocht in de bonus"
+      }
+    },
+    "binary_sensor": {
+      "premium": {
+        "name": "AH Premium"
+      },
+      "store_open": {
+        "name": "Favoriete winkel open"
+      }
+    }
+  },
+  "services": {
+    "refresh": {
+      "name": "Vernieuwen",
+      "description": "Lees nu de accounts, de bonus en nieuwe kassabonnen van elk AH-account."
+    },
+    "set_category": {
+      "name": "Categorie instellen",
+      "description": "Zet een product in een categorie naar keuze, voor elk AH-account. Laat de categorie leeg om terug te gaan naar de automatische.",
+      "fields": {
+        "product": {
+          "name": "Product",
+          "description": "Het product zoals het op de kassabon of in de winkel staat."
+        },
+        "category": {
+          "name": "Categorie",
+          "description": "Bijvoorbeeld Zuivel, eieren. Leeg: automatisch."
+        }
+      }
+    },
+    "get_receipts": {
+      "name": "Kassabonnen opvragen",
+      "description": "Alle bewaarde kassabonnen, nieuwste eerst, van het huishouden of van één persoon.",
+      "fields": {
+        "person": {
+          "name": "Persoon",
+          "description": "Alleen de accounts van deze persoon. Leeg: het hele huishouden."
+        },
+        "since": {
+          "name": "Vanaf",
+          "description": "De eerste dag."
+        },
+        "until": {
+          "name": "Tot en met",
+          "description": "De laatste dag."
+        },
+        "limit": {
+          "name": "Maximaal",
+          "description": "Hoogstens zoveel kassabonnen in het antwoord."
+        }
+      }
+    },
+    "get_receipt": {
+      "name": "Kassabon opvragen",
+      "description": "Eén kassabon met alle regels, categorieën en plaatjes van de producten.",
+      "fields": {
+        "receipt_id": {
+          "name": "Kassabon",
+          "description": "Het id van de kassabon, zoals Kassabonnen opvragen dat geeft."
+        }
+      }
+    },
+    "get_previously_bought": {
+      "name": "Eerder gekocht opvragen",
+      "description": "De producten die je eerder kocht, met plaatje, prijs en bonus.",
+      "fields": {
+        "person": {
+          "name": "Persoon",
+          "description": "Alleen de accounts van deze persoon. Leeg: het hele huishouden."
+        },
+        "in_bonus": {
+          "name": "Alleen in de bonus",
+          "description": "Alleen de producten die nu in de bonus zijn."
+        }
+      }
+    },
+    "get_product": {
+      "name": "Product opvragen",
+      "description": "Alles wat AH van een product weet: ingrediënten, allergenen, voeding, herkomst, plaatjes en prijs.",
+      "fields": {
+        "product_id": {
+          "name": "Product",
+          "description": "Het productnummer van AH, bijvoorbeeld uit Eerder gekocht opvragen."
+        }
+      }
+    }
+  },
+  "exceptions": {
+    "no_accounts": {
+      "message": "Er is geen AH-account geladen."
+    },
+    "no_product_words": {
+      "message": "De productnaam heeft geen woorden om het product aan te herkennen."
+    },
+    "no_account_for_person": {
+      "message": "Er is geen AH-account gekoppeld aan {person}."
+    },
+    "receipts_off": {
+      "message": "Kassabonnen uitlezen staat uit in de opties van de integratie."
+    },
+    "previously_bought_off": {
+      "message": "Eerder gekochte producten staan uit in de opties van de integratie."
+    },
+    "receipt_not_found": {
+      "message": "Kassabon {receipt_id} staat niet in het archief."
+    },
+    "product_failed": {
+      "message": "Product {product_id} kon niet worden opgehaald: {error}"
+    }
+  },
+  "config_subentries": {
+    "account": {
+      "entry_type": "AH-account",
+      "initiate_flow": {
+        "user": "AH-account toevoegen",
+        "reconfigure": "Persoon of login wijzigen"
+      },
+      "step": {
+        "user": {
+          "title": "Inloggen bij Albert Heijn",
+          "description": "Log in op een van deze twee manieren. Vul er één in.\n\n**A. Met het inlogadres**\n1. Open de [inlogpagina van AH]({login_url}). Druk vóór het inloggen op F12 en open het tabblad **Console**.\n2. Log in met het account dat je wilt toevoegen. De pagina blijft daarna leeg of toont een fout; dat hoort zo.\n3. In de console staat een rode regel met `appie://login-exit?code=...`. Kopieer dat adres en plak het bij **Inlogadres of code**. De code werkt één keer en maar een paar minuten.\n\n**B. Met een refresh token**\nDraai `python scripts/ah_login.py` uit de repository. Het script opent de inlogpagina, vraagt om het adres en geeft je een refresh token. Plak dat bij **Refresh token**.",
+          "data": {
+            "login_code": "Inlogadres of code",
+            "login_token": "Refresh token"
+          },
+          "data_description": {
+            "login_code": "Het hele adres `appie://login-exit?code=...`, of alleen de code.",
+            "login_token": "Het token dat scripts/ah_login.py geeft. Het werkt één keer."
+          }
+        },
+        "person": {
+          "title": "Van wie is dit account?",
+          "description": "Ingelogd als **{name}**. Koppel het account aan een persoon om het op diens naam te zien. Je kunt dit later wijzigen.",
+          "data": {
+            "person": "Persoon"
+          },
+          "data_description": {
+            "person": "Optioneel. Accounts van dezelfde persoon of van het huishouden kun je aan dezelfde persoon koppelen."
+          }
+        },
+        "reconfigure": {
+          "title": "{name} wijzigen",
+          "description": "Koppel het account aan een andere persoon. Wil je ook opnieuw inloggen, vul dan het inlogadres of een refresh token in; laat beide leeg om de huidige login te houden.\n\nLog in op een van deze twee manieren. Vul er één in.\n\n**A. Met het inlogadres**\n1. Open de [inlogpagina van AH]({login_url}). Druk vóór het inloggen op F12 en open het tabblad **Console**.\n2. Log in met het account dat je wilt toevoegen. De pagina blijft daarna leeg of toont een fout; dat hoort zo.\n3. In de console staat een rode regel met `appie://login-exit?code=...`. Kopieer dat adres en plak het bij **Inlogadres of code**. De code werkt één keer en maar een paar minuten.\n\n**B. Met een refresh token**\nDraai `python scripts/ah_login.py` uit de repository. Het script opent de inlogpagina, vraagt om het adres en geeft je een refresh token. Plak dat bij **Refresh token**.",
+          "data": {
+            "person": "Persoon",
+            "login_code": "Nieuw inlogadres of code (optioneel)",
+            "login_token": "Nieuw refresh token (optioneel)"
+          },
+          "data_description": {
+            "login_code": "Het hele adres `appie://login-exit?code=...`, of alleen de code.",
+            "login_token": "Het token dat scripts/ah_login.py geeft. Het werkt één keer."
+          }
+        }
+      },
+      "error": {
+        "no_code": "In wat je plakte staat geen inlogcode. Plak het hele adres dat begint met appie://login-exit?code=.",
+        "invalid_code": "AH heeft de code niet geaccepteerd. Een code werkt één keer en maar een paar minuten: log opnieuw in en plak het nieuwe adres meteen.",
+        "cannot_connect": "Albert Heijn is niet bereikbaar. Probeer het zo nog eens.",
+        "wrong_account": "Je hebt ingelogd met een ander AH-account dan dat van deze integratie.",
+        "no_login": "Vul het inlogadres (of de code) in, of een refresh token.",
+        "two_logins": "Vul één van de twee in: het inlogadres of een refresh token, niet allebei.",
+        "invalid_token": "AH heeft het refresh token niet geaccepteerd. Een token werkt één keer: draai scripts/ah_login.py opnieuw en plak het nieuwe token."
+      },
+      "abort": {
+        "already_configured": "Dit AH-account is al toegevoegd.",
+        "reconfigure_successful": "Het account is gewijzigd."
+      }
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Opties",
+        "description": "Zet onderdelen aan of uit. Verder terug lezen begint op de achtergrond.",
+        "data": {
+          "read_receipts": "Kassabonnen uitlezen",
+          "history": "Kassabonnen terug lezen tot",
+          "shopping_advice": "Koopadvies",
+          "previously_bought": "Eerder gekochte producten"
+        },
+        "data_description": {
+          "read_receipts": "Lees elke kassabon regel voor regel: uitgaven, besparing, categorieën en je bonnetjesarchief.",
+          "history": "Lees de eerste keer ook oudere kassabonnen, tot zo ver terug. Ze worden op de achtergrond in delen gelezen.",
+          "shopping_advice": "Leer je koopgewoontes en geef advies wat je moet halen, met de bonus van deze week.",
+          "previously_bought": "Lees de producten die je eerder kocht, met plaatje, prijs en of ze in de bonus zijn."
+        }
+      }
+    }
+  },
+  "selector": {
+    "history": {
+      "options": {
+        "none": "Alleen nieuwe kassabonnen",
+        "3": "3 maanden",
+        "6": "6 maanden",
+        "12": "1 jaar",
+        "24": "2 jaar",
+        "all": "Alles wat er is"
+      }
+    }
+  }
+}

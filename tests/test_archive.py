@@ -1,0 +1,68 @@
+"""The receipt archive: everything is kept, receipts are queued and read once."""
+
+from __future__ import annotations
+
+from dataclasses import replace
+from datetime import datetime
+
+from custom_components.albert_heijn.archive import (
+    ArchiveData,
+    ReceiptArchive,
+    archive_from_dict,
+    archive_to_dict,
+    merge_archives,
+    with_pending,
+    with_receipts,
+)
+
+from .conftest import summaries, weekly_receipts
+
+
+def test_archive_round_trip() -> None:
+    receipts = weekly_receipts()
+    data = ArchiveData(
+        receipts=tuple(receipts[3:]),
+        pending=summaries(receipts[:3]),
+        started=datetime(2026, 1, 1, 10, 0).astimezone(),
+        history_done="12",
+        overrides={"eieren scharrel": "Ontbijt"},
+    )
+    assert archive_from_dict(archive_to_dict(data)) == data
+
+
+def test_queued_receipts_are_read_and_leave_the_queue() -> None:
+    receipts = weekly_receipts()
+    queued = with_pending(ArchiveData(), list(summaries(receipts)))
+    assert len(queued.pending) == 6
+    assert with_pending(queued, list(summaries(receipts))) == queued
+
+    read = with_receipts(queued, receipts[:2])
+    assert {r.id for r in read.receipts} == {receipts[0].id, receipts[1].id}
+    assert len(read.pending) == 4
+    # A receipt read already is not queued again
+    assert with_pending(read, list(summaries(receipts[:2]))) == read
+
+
+def test_old_receipts_are_kept() -> None:
+    old = replace(weekly_receipts()[0], date_time=datetime(2015, 1, 1, 12, 0).astimezone())
+    assert with_receipts(ArchiveData(), [old]).receipts == (old,)
+
+
+def test_a_receipt_of_two_accounts_counts_once() -> None:
+    shared = weekly_receipts()
+    first = ArchiveData(receipts=tuple(shared), overrides={"a": "A"})
+    second = ArchiveData(receipts=tuple(shared[:3]) + tuple(weekly_receipts(prefix="other")), overrides={"b": "B"})
+    merged = merge_archives([first, second])
+    assert len(merged.receipts) == 12
+    assert merged.overrides == {"a": "A", "b": "B"}
+    assert [r.date_time for r in merged.receipts] == sorted((r.date_time for r in merged.receipts), reverse=True)
+
+
+async def test_store_round_trip(hass) -> None:
+    archive = ReceiptArchive(hass, "1001")
+    assert await archive.async_load() == ArchiveData()
+    data = ArchiveData(receipts=tuple(weekly_receipts()))
+    await archive.async_save(data)
+    assert await ReceiptArchive(hass, "1001").async_load() == data
+    await archive.async_remove()
+    assert await ReceiptArchive(hass, "1001").async_load() == ArchiveData()

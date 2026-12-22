@@ -1,0 +1,41 @@
+{
+  "messageCenterGetMessages": [
+    {
+      "id": "m1",
+      "isRead": true,
+      "isUrgent": false,
+      "period": {
+        "displayDate": "2026-12-20"
+      },
+      "content": {
+        "title": "Oud bericht",
+        "category": "INFO"
+      }
+    },
+    {
+      "id": "m2",
+      "isRead": false,
+      "isUrgent": false,
+      "period": {
+        "displayDate": "2026-12-21"
+      },
+      "content": {
+        "title": "Nieuwe bonus",
+        "category": "BONUS"
+      }
+    },
+    {
+      "id": "m3",
+      "isRead": false,
+      "isUrgent": true,
+      "period": {
+        "displayDate": "2026-12-19"
+      },
+      "content": {
+        "title": "Belangrijk",
+        "category": "SERVICE",
+        "deeplink": "appie://x"
+      }
+    }
+  ]
+}
