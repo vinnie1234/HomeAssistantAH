@@ -1,0 +1,207 @@
+"""Shopping habits and the shopping advice that follows from them. Pure: receipts and offers in, advice out.
+
+A habit is a product bought on several days. Its usual interval is the median number of days between purchases, so one
+skipped week does not change it. A habit is regular when those intervals hardly vary (weekly eggs), and it belongs to
+a bonus buyer when it is almost only bought with a discount (eggs only when they are in the bonus).
+
+The advice then has four reasons to put a product on the list:
+- due: a regular habit whose interval has (nearly) passed;
+- bonus: a product of a bonus buyer that is in the bonus now (an offer names it, or AH says the product is);
+- stock up: a habit that is due within a week and is in the bonus now, so buy it while it is cheap;
+- bonus box: an offer the user activated in their personal Bonus Box.
+"""
+
+from __future__ import annotations
+
+from collections import defaultdict
+from dataclasses import dataclass
+from datetime import date, timedelta
+from itertools import pairwise
+from statistics import mean, median, pstdev
+
+from .categories import DEPOSIT, CategoryIndex, categorize, find_product
+from .const import (
+    ADVICE_LIMIT,
+    BONUS_BUYER_MIN_SHARE,
+    DUE_SHARE,
+    HABIT_LAPSED_INTERVALS,
+    HABIT_MIN_PURCHASES,
+    HABIT_REGULARITY_MAX_CV,
+    STOCK_UP_DAYS,
+)
+from .models import Product, Promotion, Receipt
+from .products import coverage, product_key, product_words
+
+# An offer is about a product when it names at least this share of the product's words
+PROMOTION_MATCH = 0.6
+
+REASON_DUE = "due"
+REASON_BONUS = "bonus"
+REASON_STOCK_UP = "stock_up"
+REASON_BONUS_BOX = "bonus_box"
+# The order in which the advice lists them
+REASON_ORDER = (REASON_DUE, REASON_BONUS, REASON_STOCK_UP, REASON_BONUS_BOX)
+
+
+@dataclass(frozen=True, slots=True)
+class Habit:
+    key: str
+    # The name of the latest purchase, as the receipt has it
+    name: str
+    category: str
+    times_bought: int
+    interval_days: float
+    regular: bool
+    last_bought: date
+    next_due: date
+    bonus_share: float
+    usual_quantity: float
+    usual_price: float | None
+    # The product bought before it is, for its picture and its bonus of now
+    product: Product | None
+
+    @property
+    def bonus_buyer(self) -> bool:
+        return self.bonus_share >= BONUS_BUYER_MIN_SHARE
+
+
+@dataclass(frozen=True, slots=True)
+class Advice:
+    name: str
+    category: str | None
+    reason: str
+    due: date | None
+    quantity: float | None
+    promotion: Promotion | None
+    product: Product | None
+
+    @property
+    def bonus_label(self) -> str | None:
+        """The bonus that applies, in words: the offer's, else the product's own."""
+        if self.promotion is not None:
+            return self.promotion.label or self.promotion.title
+        return self.product.bonus_label if self.product else None
+
+    @property
+    def image_url(self) -> str | None:
+        if self.product is not None and self.product.image_url:
+            return self.product.image_url
+        return self.promotion.image_url if self.promotion else None
+
+
+@dataclass(frozen=True, slots=True)
+class _Day:
+    """Everything of one product bought on one day."""
+
+    day: date
+    quantity: float
+    amount: float
+    discounted: bool
+    name: str
+
+
+def _purchase_days(receipts: tuple[Receipt, ...], index: CategoryIndex) -> dict[str, list[_Day]]:
+    """Per product key, the days it was bought, oldest first. Deposit lines are not products."""
+    by_key: dict[str, dict[date, _Day]] = defaultdict(dict)
+    for receipt in sorted(receipts, key=lambda r: r.date_time):
+        day = receipt.date_time.date()
+        for line in receipt.lines:
+            key = product_key(line.description)
+            if not key or line.amount <= 0 or categorize(line.description, index) == DEPOSIT:
+                continue
+            earlier = by_key[key].get(day)
+            by_key[key][day] = _Day(
+                day=day,
+                quantity=line.quantity + (earlier.quantity if earlier else 0),
+                amount=line.amount + (earlier.amount if earlier else 0),
+                discounted=line.discounted or bool(earlier and earlier.discounted),
+                name=line.description,
+            )
+    return {key: sorted(days.values(), key=lambda d: d.day) for key, days in by_key.items()}
+
+
+def _habit(key: str, days: list[_Day], index: CategoryIndex) -> Habit | None:
+    if len(days) < HABIT_MIN_PURCHASES:
+        return None
+    intervals = [(later.day - earlier.day).days for earlier, later in pairwise(days)]
+    interval = float(median(intervals))
+    if interval <= 0:
+        return None
+    spread = pstdev(intervals) / mean(intervals)
+    last = days[-1]
+    quantities = [day.quantity for day in days]
+    unit_prices = [day.amount / day.quantity for day in days if day.quantity > 0]
+    return Habit(
+        key=key,
+        name=last.name,
+        category=categorize(last.name, index),
+        times_bought=len(days),
+        interval_days=interval,
+        regular=spread <= HABIT_REGULARITY_MAX_CV,
+        last_bought=last.day,
+        next_due=last.day + timedelta(days=round(interval)),
+        bonus_share=round(sum(1 for day in days if day.discounted) / len(days), 2),
+        usual_quantity=float(median(quantities)),
+        usual_price=round(float(median(unit_prices)), 2) if unit_prices else None,
+        product=find_product(last.name, index),
+    )
+
+
+def find_habits(receipts: tuple[Receipt, ...], index: CategoryIndex, today: date) -> tuple[Habit, ...]:
+    """The habits that still hold: products not bought for several of their intervals have stopped."""
+    habits = []
+    for key, days in _purchase_days(receipts, index).items():
+        habit = _habit(key, days, index)
+        if habit is None:
+            continue
+        if (today - habit.last_bought).days > habit.interval_days * HABIT_LAPSED_INTERVALS:
+            continue
+        habits.append(habit)
+    return tuple(sorted(habits, key=lambda habit: (habit.next_due, -habit.times_bought)))
+
+
+def matching_promotion(name: str, promotions: tuple[Promotion, ...]) -> Promotion | None:
+    """The offer that is most about this product, if any is enough about it."""
+    words = product_words(name)
+    best_score, best = 0.0, None
+    for promotion in promotions:
+        score = coverage(words, product_words(f"{promotion.title} {promotion.subtitle or ''}"))
+        if score > best_score:
+            best_score, best = score, promotion
+    return best if best_score >= PROMOTION_MATCH else None
+
+
+def _habit_advice(habit: Habit, promotions: tuple[Promotion, ...], today: date) -> Advice | None:
+    promotion = matching_promotion(habit.name, promotions)
+    in_bonus = promotion is not None or bool(habit.product and habit.product.in_bonus)
+    days_left = (habit.next_due - today).days
+    due = habit.regular and (today - habit.last_bought).days >= habit.interval_days * DUE_SHARE
+    if habit.bonus_buyer:
+        reason = REASON_BONUS if in_bonus else None
+    elif due:
+        reason = REASON_DUE
+    elif in_bonus and days_left <= STOCK_UP_DAYS:
+        reason = REASON_STOCK_UP
+    else:
+        reason = None
+    if reason is None:
+        return None
+    return Advice(habit.name, habit.category, reason, habit.next_due, habit.usual_quantity, promotion, habit.product)
+
+
+def advise(
+    habits: tuple[Habit, ...],
+    promotions: tuple[Promotion, ...],
+    activated_offers: tuple[Promotion, ...],
+    today: date,
+) -> tuple[Advice, ...]:
+    """What to buy on the next visit, most urgent first."""
+    advice = [item for habit in habits if (item := _habit_advice(habit, promotions, today))]
+    advised_offers = {item.promotion.id for item in advice if item.promotion}
+    advice.extend(
+        Advice(offer.title, offer.category, REASON_BONUS_BOX, offer.period_end, None, offer, None)
+        for offer in activated_offers
+        if offer.id not in advised_offers
+    )
+    advice.sort(key=lambda item: (REASON_ORDER.index(item.reason), item.due or date.max))
+    return tuple(advice[:ADVICE_LIMIT])

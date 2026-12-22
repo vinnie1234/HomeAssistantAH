@@ -1,0 +1,155 @@
+"""The receipt archive of one account, kept in Home Assistant's storage so receipts are read from the API only once.
+
+Every receipt stays: the archive is the user's own receipt history. Older receipts (the history chosen when the
+account was added) are queued and read a batch per refresh.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, field, replace
+from datetime import datetime
+from typing import Any
+
+from homeassistant.core import HomeAssistant
+from homeassistant.helpers.storage import Store
+
+from .const import STORE_KEY_PREFIX, STORE_VERSION
+from .models import Receipt, ReceiptLine, ReceiptSummary
+
+
+@dataclass(frozen=True, slots=True)
+class ArchiveData:
+    # Newest first
+    receipts: tuple[Receipt, ...] = ()
+    # Receipts in the list that are still to be read in full, newest first
+    pending: tuple[ReceiptSummary, ...] = ()
+    # When the account was added: without history, receipts from then on are read
+    started: datetime | None = None
+    # The history choice of which the whole receipt list was gone through; another choice goes through it again
+    history_done: str | None = None
+    # Categories the user set, by product key
+    overrides: dict[str, str] = field(default_factory=dict)
+
+    @property
+    def receipt_ids(self) -> frozenset[str]:
+        return frozenset(receipt.id for receipt in self.receipts)
+
+    @property
+    def known_ids(self) -> frozenset[str]:
+        """Receipts read or queued."""
+        return self.receipt_ids | {summary.id for summary in self.pending}
+
+
+def receipt_to_dict(receipt: Receipt) -> dict[str, Any]:
+    return {
+        "id": receipt.id,
+        "date_time": receipt.date_time.isoformat(),
+        "total": receipt.total,
+        "store": receipt.store,
+        "discount_total": receipt.discount_total,
+        "personal_discount": receipt.personal_discount,
+        "lines": [[line.description, line.quantity, line.amount, line.discounted] for line in receipt.lines],
+    }
+
+
+def receipt_from_dict(raw: dict[str, Any]) -> Receipt:
+    return Receipt(
+        id=raw["id"],
+        date_time=datetime.fromisoformat(raw["date_time"]),
+        total=float(raw["total"]),
+        store=raw.get("store"),
+        discount_total=float(raw.get("discount_total") or 0),
+        personal_discount=float(raw.get("personal_discount") or 0),
+        lines=tuple(
+            ReceiptLine(description=line[0], quantity=float(line[1]), amount=float(line[2]), discounted=bool(line[3]))
+            for line in raw.get("lines") or ()
+        ),
+    )
+
+
+def _summary_to_dict(summary: ReceiptSummary) -> dict[str, Any]:
+    return {
+        "id": summary.id,
+        "date_time": summary.date_time.isoformat(),
+        "total": summary.total,
+        "store": summary.store,
+    }
+
+
+def _summary_from_dict(raw: dict[str, Any]) -> ReceiptSummary:
+    total = raw.get("total")
+    return ReceiptSummary(
+        id=raw["id"],
+        date_time=datetime.fromisoformat(raw["date_time"]),
+        total=float(total) if total is not None else None,
+        store=raw.get("store"),
+    )
+
+
+def archive_to_dict(data: ArchiveData) -> dict[str, Any]:
+    return {
+        "receipts": [receipt_to_dict(receipt) for receipt in data.receipts],
+        "pending": [_summary_to_dict(summary) for summary in data.pending],
+        "started": data.started.isoformat() if data.started else None,
+        "history_done": data.history_done,
+        "overrides": data.overrides,
+    }
+
+
+def archive_from_dict(raw: dict[str, Any]) -> ArchiveData:
+    started = raw.get("started")
+    return ArchiveData(
+        receipts=tuple(receipt_from_dict(item) for item in raw.get("receipts") or ()),
+        pending=tuple(_summary_from_dict(item) for item in raw.get("pending") or ()),
+        started=datetime.fromisoformat(started) if started else None,
+        history_done=raw.get("history_done"),
+        overrides=dict(raw.get("overrides") or {}),
+    )
+
+
+def _newest_first[T: (Receipt, ReceiptSummary)](items: dict[str, T]) -> tuple[T, ...]:
+    return tuple(sorted(items.values(), key=lambda item: item.date_time, reverse=True))
+
+
+def with_pending(data: ArchiveData, found: list[ReceiptSummary]) -> ArchiveData:
+    """The archive with receipts of the list queued, unless they are read or queued already."""
+    known = data.known_ids
+    queued = {summary.id: summary for summary in data.pending}
+    queued.update((summary.id, summary) for summary in found if summary.id not in known)
+    return replace(data, pending=_newest_first(queued))
+
+
+def with_receipts(data: ArchiveData, new: list[Receipt]) -> ArchiveData:
+    """The archive with receipts read in full: they leave the queue."""
+    by_id = {receipt.id: receipt for receipt in (*data.receipts, *new)}
+    read = {receipt.id for receipt in new}
+    return replace(
+        data,
+        receipts=_newest_first(by_id),
+        pending=tuple(summary for summary in data.pending if summary.id not in read),
+    )
+
+
+def merge_archives(archives: list[ArchiveData]) -> ArchiveData:
+    """The archives of a household as one. A receipt in two accounts (a shared bonus card) counts once."""
+    by_id = {receipt.id: receipt for data in archives for receipt in data.receipts}
+    pending = {summary.id: summary for data in archives for summary in data.pending if summary.id not in by_id}
+    overrides = {key: category for data in archives for key, category in data.overrides.items()}
+    return ArchiveData(receipts=_newest_first(by_id), pending=_newest_first(pending), overrides=overrides)
+
+
+class ReceiptArchive:
+    """Loading and saving the archive of one account. The key is the member id: it outlives a new login."""
+
+    def __init__(self, hass: HomeAssistant, member_id: str) -> None:
+        self._store: Store[dict[str, Any]] = Store(hass, STORE_VERSION, f"{STORE_KEY_PREFIX}_{member_id}")
+
+    async def async_load(self) -> ArchiveData:
+        raw = await self._store.async_load()
+        return archive_from_dict(raw) if raw else ArchiveData()
+
+    async def async_save(self, data: ArchiveData) -> None:
+        await self._store.async_save(archive_to_dict(data))
+
+    async def async_remove(self) -> None:
+        await self._store.async_remove()

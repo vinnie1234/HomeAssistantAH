@@ -1,0 +1,6 @@
+{
+  "messageCenterGetUnreadMessagesInfo": {
+    "unreadMessagesAmount": 2,
+    "urgentUnreadMessagesAmount": 1
+  }
+}

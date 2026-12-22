@@ -1,0 +1,331 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Log in to Albert Heijn",
+        "description": "Log in in one of these two ways. Fill in one of them.\n\n**A. With the login address**\n1. Open the [AH login page]({login_url}). Before you log in, press F12 and open the **Console** tab.\n2. Log in with the account you want to add. The page then stays empty or shows an error; that is expected.\n3. The console shows a red line with `appie://login-exit?code=...`. Copy that address and paste it into **Login address or code**. The code works once and only for a few minutes.\n\n**B. With a refresh token**\nRun `python scripts/ah_login.py` from the repository. The script opens the login page, asks for the address and gives you a refresh token. Paste it into **Refresh token**.",
+        "data": {
+          "login_code": "Login address or code",
+          "login_token": "Refresh token"
+        },
+        "data_description": {
+          "login_code": "The whole address `appie://login-exit?code=...`, or only the code.",
+          "login_token": "The token scripts/ah_login.py gives. It works once."
+        }
+      },
+      "person": {
+        "title": "Whose account is this?",
+        "description": "Logged in as **{name}**. Link the account to a person to see it in their name. You can change this later.",
+        "data": {
+          "person": "Person"
+        },
+        "data_description": {
+          "person": "Optional. Accounts of the same person or of the household can be linked to the same person."
+        }
+      },
+      "reauth_confirm": {
+        "title": "Log in to Albert Heijn again",
+        "description": "The login of one of the accounts ({accounts}) no longer works. Log in again with that account.\n\nLog in in one of these two ways. Fill in one of them.\n\n**A. With the login address**\n1. Open the [AH login page]({login_url}). Before you log in, press F12 and open the **Console** tab.\n2. Log in with the account you want to add. The page then stays empty or shows an error; that is expected.\n3. The console shows a red line with `appie://login-exit?code=...`. Copy that address and paste it into **Login address or code**. The code works once and only for a few minutes.\n\n**B. With a refresh token**\nRun `python scripts/ah_login.py` from the repository. The script opens the login page, asks for the address and gives you a refresh token. Paste it into **Refresh token**.",
+        "data": {
+          "login_code": "Login address or code",
+          "login_token": "Refresh token"
+        },
+        "data_description": {
+          "login_code": "The whole address `appie://login-exit?code=...`, or only the code.",
+          "login_token": "The token scripts/ah_login.py gives. It works once."
+        }
+      },
+      "options": {
+        "title": "What should the integration do?",
+        "description": "You can change this later in the options of the integration.",
+        "data": {
+          "read_receipts": "Read receipts",
+          "history": "Read receipts back to",
+          "shopping_advice": "Shopping advice",
+          "previously_bought": "Products bought before"
+        },
+        "data_description": {
+          "read_receipts": "Read every receipt line by line: spending, savings, categories and your receipt archive.",
+          "history": "The first time, read older receipts too, back this far. They are read in batches in the background.",
+          "shopping_advice": "Learn your shopping habits and advise what to buy, with this week's bonus.",
+          "previously_bought": "Read the products you bought before, with pictures, price and whether they are in the bonus."
+        }
+      }
+    },
+    "error": {
+      "no_code": "No login code was found in what you pasted. Paste the whole address that starts with appie://login-exit?code=.",
+      "invalid_code": "AH did not accept the code. Codes work once and only for a few minutes: log in again and paste the new address straight away.",
+      "cannot_connect": "Could not reach Albert Heijn. Try again in a moment.",
+      "no_login": "Fill in the login address (or the code), or a refresh token.",
+      "two_logins": "Fill in one of the two: the login address or a refresh token, not both.",
+      "invalid_token": "AH did not accept the refresh token. A token works once: run scripts/ah_login.py again and paste the new token."
+    },
+    "abort": {
+      "already_configured": "Albert Heijn is already added. Add more accounts to it with **Add AH account**.",
+      "reauth_successful": "You are logged in again.",
+      "wrong_account": "You logged in with another AH account than the one of this entry."
+    }
+  },
+  "entity": {
+    "sensor": {
+      "member": {
+        "name": "Account"
+      },
+      "bonus_card": {
+        "name": "Bonus card"
+      },
+      "unread_messages": {
+        "name": "Unread messages"
+      },
+      "stamps": {
+        "name": "Koopzegels"
+      },
+      "store": {
+        "name": "Favourite store"
+      },
+      "bonus_week": {
+        "name": "Bonus week"
+      },
+      "bonus_offers": {
+        "name": "Bonus offers"
+      },
+      "bonus_box": {
+        "name": "Bonus Box activated"
+      },
+      "spending_week": {
+        "name": "Spent this week"
+      },
+      "spending_month": {
+        "name": "Spent this month"
+      },
+      "saved_month": {
+        "name": "Saved this month"
+      },
+      "top_category": {
+        "name": "Top category this month"
+      },
+      "last_receipt": {
+        "name": "Last receipt"
+      },
+      "usual_store": {
+        "name": "Usual store"
+      },
+      "shopping_advice": {
+        "name": "Shopping advice"
+      },
+      "habits": {
+        "name": "Shopping habits"
+      },
+      "saved_year": {
+        "name": "Saved this year"
+      },
+      "saved_total": {
+        "name": "Saved in total"
+      },
+      "receipts": {
+        "name": "Receipts"
+      },
+      "bought_before_in_bonus": {
+        "name": "Bought before, in the bonus"
+      }
+    },
+    "binary_sensor": {
+      "premium": {
+        "name": "AH Premium"
+      },
+      "store_open": {
+        "name": "Favourite store open"
+      }
+    }
+  },
+  "services": {
+    "refresh": {
+      "name": "Refresh",
+      "description": "Read the accounts, the bonus and new receipts of every AH account now."
+    },
+    "set_category": {
+      "name": "Set category",
+      "description": "Put a product in a category of your own choice, for every AH account. Leave the category empty to go back to the automatic one.",
+      "fields": {
+        "product": {
+          "name": "Product",
+          "description": "The product as it is on the receipt or in the shop."
+        },
+        "category": {
+          "name": "Category",
+          "description": "For example Zuivel, eieren. Empty: automatic."
+        }
+      }
+    },
+    "get_receipts": {
+      "name": "Get receipts",
+      "description": "All archived receipts, newest first, of the household or of one person.",
+      "fields": {
+        "person": {
+          "name": "Person",
+          "description": "Only the accounts of this person. Empty: the whole household."
+        },
+        "since": {
+          "name": "From",
+          "description": "The first day."
+        },
+        "until": {
+          "name": "Until",
+          "description": "The last day."
+        },
+        "limit": {
+          "name": "Maximum",
+          "description": "At most this many receipts in the answer."
+        }
+      }
+    },
+    "get_receipt": {
+      "name": "Get receipt",
+      "description": "One receipt with all its lines, categories and product pictures.",
+      "fields": {
+        "receipt_id": {
+          "name": "Receipt",
+          "description": "The id of the receipt, as Get receipts gives it."
+        }
+      }
+    },
+    "get_previously_bought": {
+      "name": "Get products bought before",
+      "description": "The products bought before, with picture, price and bonus.",
+      "fields": {
+        "person": {
+          "name": "Person",
+          "description": "Only the accounts of this person. Empty: the whole household."
+        },
+        "in_bonus": {
+          "name": "Only in the bonus",
+          "description": "Only the products that are in the bonus now."
+        }
+      }
+    },
+    "get_product": {
+      "name": "Get product",
+      "description": "Everything AH has of one product: ingredients, allergens, nutrition, origin, pictures and price.",
+      "fields": {
+        "product_id": {
+          "name": "Product",
+          "description": "The AH product number, for example from Get products bought before."
+        }
+      }
+    }
+  },
+  "exceptions": {
+    "no_accounts": {
+      "message": "No AH account is loaded."
+    },
+    "no_product_words": {
+      "message": "The product name has no words to recognise it by."
+    },
+    "no_account_for_person": {
+      "message": "No AH account is linked to {person}."
+    },
+    "receipts_off": {
+      "message": "Reading receipts is turned off in the options of the integration."
+    },
+    "previously_bought_off": {
+      "message": "Products bought before are turned off in the options of the integration."
+    },
+    "receipt_not_found": {
+      "message": "There is no receipt {receipt_id} in the archive."
+    },
+    "product_failed": {
+      "message": "Could not get product {product_id}: {error}"
+    }
+  },
+  "config_subentries": {
+    "account": {
+      "entry_type": "AH account",
+      "initiate_flow": {
+        "user": "Add AH account",
+        "reconfigure": "Change person or login"
+      },
+      "step": {
+        "user": {
+          "title": "Log in to Albert Heijn",
+          "description": "Log in in one of these two ways. Fill in one of them.\n\n**A. With the login address**\n1. Open the [AH login page]({login_url}). Before you log in, press F12 and open the **Console** tab.\n2. Log in with the account you want to add. The page then stays empty or shows an error; that is expected.\n3. The console shows a red line with `appie://login-exit?code=...`. Copy that address and paste it into **Login address or code**. The code works once and only for a few minutes.\n\n**B. With a refresh token**\nRun `python scripts/ah_login.py` from the repository. The script opens the login page, asks for the address and gives you a refresh token. Paste it into **Refresh token**.",
+          "data": {
+            "login_code": "Login address or code",
+            "login_token": "Refresh token"
+          },
+          "data_description": {
+            "login_code": "The whole address `appie://login-exit?code=...`, or only the code.",
+            "login_token": "The token scripts/ah_login.py gives. It works once."
+          }
+        },
+        "person": {
+          "title": "Whose account is this?",
+          "description": "Logged in as **{name}**. Link the account to a person to see it in their name. You can change this later.",
+          "data": {
+            "person": "Person"
+          },
+          "data_description": {
+            "person": "Optional. Accounts of the same person or of the household can be linked to the same person."
+          }
+        },
+        "reconfigure": {
+          "title": "Change {name}",
+          "description": "Link the account to another person. To log in again as well, fill in the login address or a refresh token; leave both empty to keep the current login.\n\nLog in in one of these two ways. Fill in one of them.\n\n**A. With the login address**\n1. Open the [AH login page]({login_url}). Before you log in, press F12 and open the **Console** tab.\n2. Log in with the account you want to add. The page then stays empty or shows an error; that is expected.\n3. The console shows a red line with `appie://login-exit?code=...`. Copy that address and paste it into **Login address or code**. The code works once and only for a few minutes.\n\n**B. With a refresh token**\nRun `python scripts/ah_login.py` from the repository. The script opens the login page, asks for the address and gives you a refresh token. Paste it into **Refresh token**.",
+          "data": {
+            "person": "Person",
+            "login_code": "New login address or code (optional)",
+            "login_token": "New refresh token (optional)"
+          },
+          "data_description": {
+            "login_code": "The whole address `appie://login-exit?code=...`, or only the code.",
+            "login_token": "The token scripts/ah_login.py gives. It works once."
+          }
+        }
+      },
+      "error": {
+        "no_code": "No login code was found in what you pasted. Paste the whole address that starts with appie://login-exit?code=.",
+        "invalid_code": "AH did not accept the code. Codes work once and only for a few minutes: log in again and paste the new address straight away.",
+        "cannot_connect": "Could not reach Albert Heijn. Try again in a moment.",
+        "wrong_account": "You logged in with another AH account than the one of this entry.",
+        "no_login": "Fill in the login address (or the code), or a refresh token.",
+        "two_logins": "Fill in one of the two: the login address or a refresh token, not both.",
+        "invalid_token": "AH did not accept the refresh token. A token works once: run scripts/ah_login.py again and paste the new token."
+      },
+      "abort": {
+        "already_configured": "This AH account is already added.",
+        "reconfigure_successful": "The account was changed."
+      }
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Options",
+        "description": "Turn parts on or off. Reading receipts further back starts in the background.",
+        "data": {
+          "read_receipts": "Read receipts",
+          "history": "Read receipts back to",
+          "shopping_advice": "Shopping advice",
+          "previously_bought": "Products bought before"
+        },
+        "data_description": {
+          "read_receipts": "Read every receipt line by line: spending, savings, categories and your receipt archive.",
+          "history": "The first time, read older receipts too, back this far. They are read in batches in the background.",
+          "shopping_advice": "Learn your shopping habits and advise what to buy, with this week's bonus.",
+          "previously_bought": "Read the products you bought before, with pictures, price and whether they are in the bonus."
+        }
+      }
+    }
+  },
+  "selector": {
+    "history": {
+      "options": {
+        "none": "Only new receipts",
+        "3": "3 months",
+        "6": "6 months",
+        "12": "1 year",
+        "24": "2 years",
+        "all": "Everything there is"
+      }
+    }
+  }
+}

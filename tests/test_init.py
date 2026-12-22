@@ -1,0 +1,256 @@
+"""The integration loaded: sensors, the receipt history, the household, the services and diagnostics."""
+
+from __future__ import annotations
+
+from datetime import timedelta
+from typing import Any
+
+from homeassistant.config_entries import ConfigEntryState
+from homeassistant.core import HomeAssistant
+from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
+import pytest
+
+from custom_components.albert_heijn.api import AhAuthError, AhConnectionError, AhDataError
+from custom_components.albert_heijn.const import DOMAIN, RECEIPT_DETAILS_PER_REFRESH
+from custom_components.albert_heijn.coordinator import BACKFILL_INTERVAL, RECEIPTS_INTERVAL
+from custom_components.albert_heijn.diagnostics import async_get_config_entry_diagnostics
+
+from .conftest import TODAY, account_subentry, make_client, make_entry, receipt, summaries, weekly_receipts
+
+HOUSEHOLD = "sensor.albert_heijn_huishouden"
+SAM = "sensor.albert_heijn_sam"
+
+
+async def setup(hass: HomeAssistant, entry: Any) -> Any:
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    return entry
+
+
+async def respond(hass: HomeAssistant, service: str, data: dict[str, Any]) -> Any:
+    return await hass.services.async_call(DOMAIN, service, data, blocking=True, return_response=True)
+
+
+@pytest.fixture(autouse=True)
+async def _dutch_time(hass: HomeAssistant) -> None:
+    """The store's opening hours are Dutch times."""
+    await hass.config.async_set_time_zone("Europe/Amsterdam")
+
+
+def every_three_days(days: int, prefix: str = "h") -> list[Any]:
+    return [
+        receipt(f"{prefix}{n}", TODAY - timedelta(days=n), [("AH HALFVOLLE MELK", 1.19, n % 2 == 0)], "Winkel A")
+        for n in range(1, days, 3)
+    ]
+
+
+async def test_sensors(hass: HomeAssistant, mock_client: Any) -> None:
+    await setup(hass, make_entry([account_subentry(person="person.sam")]))
+
+    assert hass.states.get(f"{SAM}_account").state == "Sam Tester"
+    assert hass.states.get(f"{SAM}_account").attributes["person"] == "person.sam"
+    assert hass.states.get(f"{SAM}_bonus_card").state == "2620000000001"
+    assert hass.states.get(f"{SAM}_unread_messages").state == "2"
+    assert hass.states.get(f"{SAM}_koopzegels").state == "530"
+    assert hass.states.get(f"{SAM}_favourite_store").state == "Winkelweg 5, 1000AB Testdorp"
+    assert hass.states.get(f"{SAM}_bonus_box_activated").state == "1"
+    assert hass.states.get("binary_sensor.albert_heijn_sam_ah_premium").state == "on"
+    assert hass.states.get("binary_sensor.albert_heijn_sam_favourite_store_open").state == "on"
+
+    # The personal offer is in the Bonus Box, not in the household's bonus
+    assert hass.states.get(f"{HOUSEHOLD}_bonus_week").state == "52"
+    assert hass.states.get(f"{HOUSEHOLD}_bonus_offers").state == "2"
+
+    assert hass.states.get(f"{HOUSEHOLD}_receipts").state == "6"
+    assert float(hass.states.get(f"{HOUSEHOLD}_saved_in_total").state) == 1.5
+    advice = hass.states.get(f"{HOUSEHOLD}_shopping_advice")
+    items = {item["product"]: item for item in advice.attributes["items"]}
+    assert items["AH SCHARREL EIEREN M"]["reason"] == "due"
+    # The eggs are bought before and in the bonus: the advice has their picture and bonus
+    assert items["AH SCHARREL EIEREN M"]["image"] == "https://example.com/eggs-medium.png"
+    assert items["AH Halfvolle melk"]["reason"] == "bonus_box"
+
+    in_bonus = hass.states.get(f"{SAM}_bought_before_in_the_bonus")
+    assert in_bonus.state == "1"
+    assert in_bonus.attributes["products"][0]["image"] == "https://example.com/eggs-medium.png"
+
+    last = hass.states.get(f"{SAM}_last_receipt")
+    assert last.attributes["lines"][0]["category"] == "Zuivel, eieren"
+
+
+async def test_the_history_is_read_in_batches(hass: HomeAssistant, mock_client: Any) -> None:
+    receipts = every_three_days(800)
+    client = make_client(receipts=receipts)
+    mock_client.client_class.return_value = client
+    entry = await setup(hass, make_entry(options={"history": "12"}))
+    coordinator = entry.runtime_data.accounts[next(iter(entry.subentries))].receipts
+
+    within_a_year = [r for r in receipts if r.date_time.date() >= TODAY.replace(year=TODAY.year - 1)]
+    assert len(coordinator.archived.receipts) == RECEIPT_DETAILS_PER_REFRESH
+    assert len(coordinator.archived.pending) == len(within_a_year) - RECEIPT_DETAILS_PER_REFRESH
+    assert coordinator.update_interval == BACKFILL_INTERVAL
+    # It stopped at the page that went past a year ago
+    offsets = [call.args[0] for call in client.async_receipts.await_args_list]
+    assert offsets == [0, 50, 100]
+
+    while coordinator.archived.pending:
+        await coordinator.async_refresh()
+    assert {r.id for r in coordinator.archived.receipts} == {r.id for r in within_a_year}
+    assert coordinator.update_interval == RECEIPTS_INTERVAL
+
+    # Afterwards only the first page is asked
+    client.async_receipts.reset_mock()
+    await coordinator.async_refresh()
+    assert [call.args[0] for call in client.async_receipts.await_args_list] == [0]
+
+
+async def test_without_history_only_new_receipts(hass: HomeAssistant, mock_client: Any) -> None:
+    entry = await setup(hass, make_entry(options={"history": "none"}))
+    assert hass.states.get(f"{HOUSEHOLD}_receipts").state == "0"
+    coordinator = entry.runtime_data.accounts[next(iter(entry.subentries))].receipts
+
+    new = receipt("today", TODAY, [("AH SCHARREL EIEREN", 3.49, False)])
+    mock_client.async_receipts.side_effect = None
+    mock_client.async_receipts.return_value = summaries([new, *weekly_receipts()])
+    mock_client.async_receipt.side_effect = lambda receipt_id: new
+    await coordinator.async_refresh()
+    assert [r.id for r in coordinator.archived.receipts] == ["today"]
+
+
+async def test_a_receipt_that_cannot_be_read_is_skipped(hass: HomeAssistant, mock_client: Any) -> None:
+    receipts = weekly_receipts()
+    by_id = {r.id: r for r in receipts}
+
+    def _read(receipt_id: str) -> Any:
+        if receipt_id == "r3":
+            raise AhDataError("odd receipt")
+        return by_id[receipt_id]
+
+    mock_client.async_receipt.side_effect = _read
+    entry = await setup(hass, make_entry())
+    coordinator = entry.runtime_data.accounts[next(iter(entry.subentries))].receipts
+    assert len(coordinator.archived.receipts) == 5
+    assert coordinator.archived.pending == ()
+
+
+async def test_a_connection_error_keeps_what_was_read(hass: HomeAssistant, mock_client: Any) -> None:
+    receipts = weekly_receipts()
+    by_id = {r.id: r for r in receipts}
+    calls = []
+
+    def _read(receipt_id: str) -> Any:
+        calls.append(receipt_id)
+        if len(calls) == 3:
+            raise AhConnectionError("down")
+        return by_id[receipt_id]
+
+    mock_client.async_receipt.side_effect = _read
+    entry = await setup(hass, make_entry())
+    coordinator = entry.runtime_data.accounts[next(iter(entry.subentries))].receipts
+    assert (len(coordinator.archived.receipts), len(coordinator.archived.pending)) == (2, 4)
+    assert coordinator.last_update_success
+
+
+async def test_the_household_counts_a_shared_receipt_once(hass: HomeAssistant, mock_client: Any) -> None:
+    shared = weekly_receipts()
+    sam = make_client(receipts=shared)
+    kim = make_client(receipts=[*shared, *weekly_receipts(prefix="kim", weeks=3)])
+    mock_client.client_class.side_effect = [sam, kim]
+    await setup(hass, make_entry([account_subentry(), account_subentry("2002", "Kim")]))
+
+    assert hass.states.get(f"{SAM}_receipts").state == "6"
+    assert hass.states.get("sensor.albert_heijn_kim_receipts").state == "9"
+    assert hass.states.get(f"{HOUSEHOLD}_receipts").state == "9"
+    # Both accounts activated the same Bonus Box offer: it is advised once
+    advice = hass.states.get(f"{HOUSEHOLD}_shopping_advice").attributes["items"]
+    assert [item["product"] for item in advice].count("AH Halfvolle melk") == 1
+    # The bonus is read once, with the first account
+    assert sam.async_promotions.await_count == 1
+    assert kim.async_promotions.await_count == 0
+
+
+async def test_parts_turned_off(hass: HomeAssistant, mock_client: Any) -> None:
+    options = {"read_receipts": False, "previously_bought": False, "shopping_advice": False}
+    entry = await setup(hass, make_entry(options=options))
+    assert entry.runtime_data.household is None
+    assert hass.states.get(f"{HOUSEHOLD}_receipts") is None
+    assert hass.states.get(f"{SAM}_bought_before_in_the_bonus") is None
+    assert hass.states.get(f"{SAM}_account") is not None
+    mock_client.async_receipts.assert_not_awaited()
+    mock_client.async_previously_bought.assert_not_awaited()
+    with pytest.raises(ServiceValidationError, match="receipts"):
+        await respond(hass, "get_receipts", {})
+
+
+async def test_a_rejected_login_starts_reauth(hass: HomeAssistant, mock_client: Any) -> None:
+    mock_client.async_member.side_effect = AhAuthError("expired")
+    entry = await setup(hass, make_entry())
+    assert entry.state is ConfigEntryState.LOADED
+    flows = hass.config_entries.flow.async_progress_by_handler(DOMAIN)
+    assert [flow["context"]["source"] for flow in flows] == ["reauth"]
+
+
+async def test_bonus_failing_on_one_account_uses_the_next(hass: HomeAssistant, mock_client: Any) -> None:
+    broken, working = make_client(), make_client()
+    broken.async_bonus_period.side_effect = AhConnectionError("down")
+    mock_client.client_class.side_effect = [broken, working]
+    await setup(hass, make_entry([account_subentry(), account_subentry("2002", "Kim")]))
+    assert hass.states.get(f"{HOUSEHOLD}_bonus_week").state == "52"
+
+
+async def test_services(hass: HomeAssistant, mock_client: Any) -> None:
+    await setup(hass, make_entry([account_subentry(person="person.sam")]))
+
+    listed = await respond(hass, "get_receipts", {"since": str(TODAY - timedelta(weeks=3))})
+    assert listed["count"] == 3
+    assert [item["id"] for item in listed["receipts"]] == ["r1", "r2", "r3"]
+
+    one = await respond(hass, "get_receipt", {"receipt_id": "r2"})
+    assert [line["product"] for line in one["lines"]] == ["AH SCHARREL EIEREN M", "COCA-COLA ZERO 1,5L"]
+    assert one["lines"][0]["product_id"] == 1
+
+    bought = await respond(hass, "get_previously_bought", {"person": "person.sam", "in_bonus": True})
+    assert [item["title"] for item in bought["products"]] == ["AH Scharrel eieren M"]
+
+    details = await respond(hass, "get_product", {"product_id": 1})
+    assert details["product"]["title"] == "AH Scharrel eieren M"
+
+    with pytest.raises(ServiceValidationError):
+        await respond(hass, "get_receipt", {"receipt_id": "nope"})
+    with pytest.raises(ServiceValidationError):
+        await respond(hass, "get_receipts", {"person": "person.nobody"})
+    mock_client.async_product.side_effect = AhConnectionError("down")
+    with pytest.raises(HomeAssistantError):
+        await respond(hass, "get_product", {"product_id": 1})
+
+
+async def test_set_category(hass: HomeAssistant, mock_client: Any) -> None:
+    await setup(hass, make_entry())
+    await hass.services.async_call(
+        DOMAIN, "set_category", {"product": "Coca-Cola Zero", "category": "Feest"}, blocking=True
+    )
+    await hass.async_block_till_done()
+    one = await respond(hass, "get_receipt", {"receipt_id": "r2"})
+    assert one["lines"][1]["category"] == "Feest"
+
+
+async def test_removing_an_account_removes_its_archive(hass: HomeAssistant, mock_client: Any, hass_storage) -> None:
+    entry = await setup(hass, make_entry([account_subentry(), account_subentry("2002", "Kim")]))
+    await hass.async_block_till_done()
+    assert "albert_heijn_receipts_2002" in hass_storage
+    kim = next(s for s in entry.subentries.values() if s.title == "Kim")
+    hass.config_entries.async_remove_subentry(entry, kim.subentry_id)
+    await hass.async_block_till_done()
+    assert "albert_heijn_receipts_2002" not in hass_storage
+    assert "albert_heijn_receipts_1001" in hass_storage
+
+
+async def test_diagnostics_have_no_personal_data(hass: HomeAssistant, mock_client: Any) -> None:
+    entry = await setup(hass, make_entry([account_subentry(person="person.sam")]))
+    diagnostics = await async_get_config_entry_diagnostics(hass, entry)
+    text = str(diagnostics)
+    for secret in ("access-1", "refresh-1", "1001", "Sam", "sam@example.com", "2620000000001"):
+        assert secret not in text
+    assert diagnostics["household"]["receipts"] == 6
+    assert diagnostics["accounts"][0]["products"]["count"] == 2

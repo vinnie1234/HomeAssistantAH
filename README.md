@@ -1,0 +1,160 @@
+# Albert Heijn for Home Assistant
+
+[Nederlandse versie](README.nl.md)
+
+A [HACS](https://hacs.xyz) integration for Albert Heijn. It shows the bonus, your personal Bonus Box, koopzegels,
+messages and your favourite store. It reads every receipt line by line, works out what you spend and save and on
+which categories, and learns your shopping habits to tell you what to buy, with this week's bonus taken into account.
+
+This is an unofficial project. It is not made, endorsed or supported by Albert Heijn. It uses the API of the AH app,
+which Albert Heijn can change at any time.
+
+## Features
+
+- **One household, several accounts.** The integration is the household. Each AH account is added to it and can be
+  linked to a person. The national bonus is read once for the whole household. A receipt that shows up in two
+  accounts (a shared bonus card) counts once.
+- **Bonus:** the bonus week and every offer of the week, with label, price, picture and link.
+- **Bonus Box:** your personal offers and the ones you activated.
+- **Account:** name, contact details, bonus card, Air Miles card, AH Premium, unread messages, koopzegels with
+  booklets, interest and payout, and your favourite store with its opening hours. A binary sensor says whether the
+  store is open now.
+- **Receipts:** every receipt is read line by line and kept in an archive in Home Assistant. Nothing is thrown away.
+  The first time, it can also read older receipts, as far back as you choose.
+- **Spending and savings:** spent this week and this month, averages, the top category, and the amount saved this
+  month, this year and in total. The part saved on the Bonus Box and personal offers is shown separately.
+- **Categories:** AH's own category of each product you bought before, with a keyword list as a fallback. You can
+  set a category yourself with `albert_heijn.set_category`.
+- **Shopping advice:** the integration learns how often you buy each product. Eggs you buy every week are advised
+  every week. Eggs you only buy in the bonus are only advised when they are in the bonus. A product you buy regularly
+  that is in the bonus now and due soon is advised so you can stock up. Activated Bonus Box offers are on the list too.
+- **Bought before:** the products you bought before, with picture, price and whether they are in the bonus now.
+- **Product details:** everything AH has of a product (ingredients, allergens, nutrition, origin, pictures).
+- **Everything can be switched on or off:** reading receipts, shopping advice and products bought before.
+
+## Install
+
+1. In HACS, add `https://github.com/vinnie1234/HomeAssistantAH` as a custom repository of type *Integration*.
+2. Install *Albert Heijn* and restart Home Assistant.
+3. Go to *Settings → Devices & services → Add integration → Albert Heijn*.
+
+## Logging in
+
+Albert Heijn has no login for other apps, so the integration logs in the way the AH app does. When you add the
+integration, or an account, the first screen offers two ways to log in. Fill in one of them.
+
+### A. With the login address, straight in Home Assistant
+
+1. Click the link to the AH login page on the screen. Before you log in, press **F12** and open the **Console** tab.
+2. Log in with the AH account you want to add.
+3. The page then stays empty or shows an error. That is expected: AH sends the browser to the app, at an address
+   that starts with `appie://login-exit?code=`, and a computer cannot open it.
+4. The console shows a red line like
+   `Failed to launch 'appie://login-exit?code=...' because the scheme does not have a registered handler.`
+   Copy the address between the quotes. In Firefox it is on the error page, or in the **Network** tab of F12.
+5. Paste it into **Login address or code** and continue. Only the code is fine too.
+
+The code works once and only for a few minutes, so paste it right away. If it has expired, log in again.
+
+### B. With a refresh token from the login script
+
+Use this if you would rather not copy the address under time pressure, or if you set up Home Assistant on another
+computer than the one you log in on. You need Python 3.11 or newer and nothing else.
+
+1. Download the repository (or only `scripts/ah_login.py` and `custom_components/albert_heijn/const.py`, in the same
+   folders).
+2. Run it from the root of the repository:
+
+   ```bash
+   python scripts/ah_login.py
+   ```
+
+3. The script opens the AH login page and explains, like above, how to copy the `appie://login-exit?code=...`
+   address. Paste it into the script.
+4. The script prints a refresh token. Paste it into **Refresh token** in Home Assistant and continue.
+
+A refresh token works once. Home Assistant uses it to get its own tokens, so paste it in one place only. Run the
+script again when you need another one.
+
+### After logging in
+
+1. Choose the person the account belongs to. This is optional and can be changed later.
+2. When you add the integration: choose what it should do and how far back it should read receipts (see
+   [Options](#options)).
+
+From then on the integration keeps its login up to date by itself. If AH ever rejects it, Home Assistant asks you
+to log in again, with the same two ways.
+
+### More accounts
+
+Open the integration and choose **Add AH account**. Every account of the household is added the same way and can be
+linked to its own person. To link an account to another person, or to log it in again, choose **Change person or
+login** on the account.
+
+## Options
+
+Open the integration and choose *Configure*:
+
+| Option | What it does |
+| --- | --- |
+| Read receipts | Read every receipt: spending, savings, categories, the receipt archive. |
+| Read receipts back to | The first time, read older receipts too: only new ones, 3, 6, 12 or 24 months, or everything. They are read in the background, 25 every 2 minutes. Choosing further back later reads the missing ones. |
+| Shopping advice | Learn your habits and advise what to buy. |
+| Products bought before | Read the products you bought before, with pictures and bonus. Also improves the categories. |
+
+## Entities
+
+The household device has the bonus and the spending and advice of all accounts together. Each account has its own
+device with its account data and its own spending and advice.
+
+| Entity | Household | Account |
+| --- | :-: | :-: |
+| Bonus week, Bonus offers | ✓ | |
+| Account, Bonus card, Unread messages, Koopzegels, Favourite store, Bonus Box activated | | ✓ |
+| AH Premium, Favourite store open (binary sensors) | | ✓ |
+| Bought before, in the bonus | | ✓ |
+| Spent this week, Spent this month, Top category this month | ✓ | ✓ |
+| Saved this month, Saved this year, Saved in total | ✓ | ✓ |
+| Receipts, Last receipt, Usual store | ✓ | ✓ |
+| Shopping advice, Shopping habits | ✓ | ✓ |
+
+Lists (offers, advice, habits, receipt lines) are in the attributes, with pictures where AH has one. They are not
+recorded in the history, to keep the database small.
+
+## Services
+
+| Service | What it does |
+| --- | --- |
+| `albert_heijn.refresh` | Read everything now. |
+| `albert_heijn.set_category` | Put a product in a category of your own, for every account. An empty category goes back to the automatic one. |
+| `albert_heijn.get_receipts` | All archived receipts, newest first, of the household or of one person, optionally between two dates. Answers with data. |
+| `albert_heijn.get_receipt` | One receipt with all its lines, categories and product pictures. Answers with data. |
+| `albert_heijn.get_previously_bought` | The products bought before, optionally only those in the bonus. Answers with data. |
+| `albert_heijn.get_product` | Everything AH has of one product. Answers with data. |
+
+Example, in *Developer tools → Actions*:
+
+```yaml
+action: albert_heijn.get_receipts
+data:
+  since: "2026-01-01"
+response_variable: receipts
+```
+
+## Development
+
+```bash
+python -m venv .venv && . .venv/bin/activate
+pip install -r requirements_test.txt
+bash scripts/check.sh   # ruff, formatting and the tests
+```
+
+`scripts/probe.py` runs every query of the integration once against the live API and prints the structure of the
+answers: field names, types and list lengths, never your data. Log in for it with
+`python scripts/ah_login.py --env`, which puts a refresh token in `.env` (gitignored), then run
+`python scripts/probe.py`. With `--record` it also saves the raw answers in `scripts/probe_output/` (gitignored) to
+make test fixtures from; those files do contain your data.
+
+## License
+
+MIT

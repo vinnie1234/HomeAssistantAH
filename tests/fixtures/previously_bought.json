@@ -1,0 +1,97 @@
+{
+  "productSearch": {
+    "page": {
+      "totalElements": 3
+    },
+    "products": [
+      {
+        "__typename": "Product",
+        "id": 1,
+        "title": "AH Scharrel eieren M",
+        "brand": "AH",
+        "category": "Zuivel, eieren/Eieren",
+        "salesUnitSize": "10 stuks",
+        "imagePack": [
+          {
+            "angle": "ANGLE_2D1",
+            "medium": {
+              "url": "https://example.com/eggs-side.png"
+            }
+          },
+          {
+            "angle": "HERO",
+            "large": {
+              "url": "https://example.com/eggs-large.png"
+            },
+            "medium": {
+              "url": "https://example.com/eggs-medium.png"
+            }
+          }
+        ],
+        "listPrice": {
+          "amount": 3.99
+        },
+        "priceV2": {
+          "now": {
+            "amount": 2.99
+          },
+          "was": {
+            "amount": 3.99
+          },
+          "promotionLabel": {
+            "tiers": [
+              {
+                "description": "2e halve prijs"
+              }
+            ]
+          },
+          "discount": {
+            "description": "2e halve prijs",
+            "availability": {
+              "startDate": "2026-12-21",
+              "endDate": "2026-12-27"
+            }
+          }
+        }
+      },
+      {
+        "__typename": "Product",
+        "id": 2,
+        "title": "AH Halfvolle melk",
+        "brand": "AH",
+        "category": "Zuivel, eieren/Melk",
+        "salesUnitSize": "1 l",
+        "imagePack": [
+          {
+            "angle": "ANGLE_2D1",
+            "medium": {
+              "url": "https://example.com/milk-side.png"
+            }
+          },
+          {
+            "angle": "HERO",
+            "large": {
+              "url": "https://example.com/milk-large.png"
+            },
+            "medium": {
+              "url": "https://example.com/milk-medium.png"
+            }
+          }
+        ],
+        "listPrice": {
+          "amount": 1.19
+        },
+        "priceV2": {
+          "now": null,
+          "was": null,
+          "discount": null
+        }
+      },
+      {
+        "__typename": "Product",
+        "id": null,
+        "title": "Zonder id"
+      }
+    ]
+  }
+}

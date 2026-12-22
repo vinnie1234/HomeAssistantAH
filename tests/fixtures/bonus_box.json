@@ -1,0 +1,77 @@
+{
+  "bonusPersonalPromotionBundles": [
+    {
+      "maximumActivations": 3
+    }
+  ],
+  "bonusPromotions": [
+    {
+      "id": "box-1",
+      "title": "AH Halfvolle melk",
+      "subtitle": null,
+      "category": "Zuivel, eieren",
+      "rawPromotionLabels": [
+        {
+          "defaultDescription": "30% korting"
+        }
+      ],
+      "activationStatus": "ACTIVATED",
+      "segmentType": null,
+      "promotionType": "BONUS_BOX",
+      "periodStart": "2026-12-21",
+      "periodEnd": "2026-12-27",
+      "price": {
+        "now": {
+          "amount": 2.99
+        },
+        "was": {
+          "amount": 3.99
+        }
+      },
+      "product": {
+        "id": 111
+      },
+      "images": [
+        {
+          "url": "https://example.com/i.png"
+        }
+      ],
+      "webPath": "/bonus/box-1",
+      "storeOnly": false
+    },
+    {
+      "id": "box-2",
+      "title": "AH Pindakaas",
+      "subtitle": null,
+      "category": "Zuivel, eieren",
+      "rawPromotionLabels": [
+        {
+          "defaultDescription": "2 voor 3,00"
+        }
+      ],
+      "activationStatus": "NOT_ACTIVATED",
+      "segmentType": null,
+      "promotionType": "BONUS_BOX",
+      "periodStart": "2026-12-21",
+      "periodEnd": "2026-12-27",
+      "price": {
+        "now": {
+          "amount": 2.99
+        },
+        "was": {
+          "amount": 3.99
+        }
+      },
+      "product": {
+        "id": 111
+      },
+      "images": [
+        {
+          "url": "https://example.com/i.png"
+        }
+      ],
+      "webPath": "/bonus/box-2",
+      "storeOnly": false
+    }
+  ]
+}

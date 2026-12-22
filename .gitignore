@@ -1,0 +1,13 @@
+__pycache__/
+*.pyc
+.venv/
+.pytest_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+.claude/
+
+# Local tokens for the live probe (scripts/probe.py). Never commit.
+.env
+.env.*
+scripts/probe_output/
