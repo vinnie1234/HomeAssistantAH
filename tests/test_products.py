@@ -4,7 +4,15 @@ from __future__ import annotations
 
 import pytest
 
-from custom_components.albert_heijn.products import coverage, names_discount, product_key, product_words, similarity
+from custom_components.albert_heijn.products import (
+    abbreviates,
+    coverage,
+    names_discount,
+    product_key,
+    product_words,
+    receipt_match,
+    similarity,
+)
 
 
 @pytest.mark.parametrize(
@@ -60,3 +68,25 @@ def test_names_discount_reads_the_squeezed_discount_lines_of_a_receipt(product: 
 )
 def test_names_discount_leaves_other_products_alone(product: str, discount: str) -> None:
     assert not names_discount(product, discount)
+
+
+@pytest.mark.parametrize(
+    ("short", "word", "expected"),
+    [
+        ("waldk", "waldkorn", True),
+        ("vullng", "vulling", True),
+        ("bol", "bollen", True),
+        ("br", "brood", False),
+        ("melk", "vanillevla", False),
+        ("kipfilet", "kip", False),
+    ],
+)
+def test_abbreviates(short: str, word: str, expected: bool) -> None:
+    assert abbreviates(short, word) is expected
+
+
+def test_receipt_match_prefers_the_title_with_the_fewest_other_words() -> None:
+    receipt = product_words("WITTE BOLLEN")
+    plain = receipt_match(receipt, product_words("AH Witte bollen 6st"))
+    assert plain > receipt_match(receipt, product_words("AH Biologisch witte landbollen"))
+    assert receipt_match(receipt, product_words("AH Volle melk")) == 0.0

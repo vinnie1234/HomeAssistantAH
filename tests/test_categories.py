@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from dataclasses import replace
+
 from custom_components.albert_heijn.categories import OTHER, build_index, categorize, find_product, top_level
 from custom_components.albert_heijn.products import product_key
 
@@ -49,3 +51,26 @@ def test_keywords_when_ah_does_not_know_the_product() -> None:
 
 def test_unknown_products_are_other() -> None:
     assert categorize("XYZZY 12", build_index((), {})) == OTHER
+
+
+def test_find_product_reads_the_abbreviations_of_a_receipt() -> None:
+    index = build_index(
+        (
+            product(10, "AH Extra lang lekker waldkorn volkoren half"),
+            product(11, "AH Kattenbakvulling extra hygiene"),
+            product(12, "Johma Kip-samba salade"),
+            product(13, "Johma Kip-mango salade"),
+        ),
+        {},
+    )
+    assert find_product("WALDK HALF", index).id == 10
+    assert find_product("KATBAKVULLNG", index).id == 11
+    assert find_product("JOHMA KIP MA", index).id == 13
+
+
+def test_find_product_tells_similar_products_apart_by_price() -> None:
+    small = replace(product(20, "AH Witte bollen 6st"), price_now=1.59)
+    large = replace(product(21, "AH Witte bollen 10st"), price_now=1.99)
+    index = build_index((small, large), {})
+    assert find_product("WITTE BOLLEN", index, 1.99).id == 21
+    assert find_product("WITTE BOLLEN", index, 1.59).id == 20

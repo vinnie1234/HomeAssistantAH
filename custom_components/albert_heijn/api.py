@@ -150,7 +150,7 @@ class AhClient:
 
     async def async_previously_bought(self) -> tuple[Product, ...]:
         """The products the account bought before, with their picture, price and bonus of now."""
-        variables = {"input": {"previouslyBought": True, "size": PREVIOUSLY_BOUGHT_SIZE, "bonus": "ALL"}}
+        variables = {"input": {"previouslyBought": True, "size": PREVIOUSLY_BOUGHT_SIZE}}
         return _parse(parse_previously_bought, await self._query(queries.PREVIOUSLY_BOUGHT, variables))
 
     async def async_product(self, product_id: int) -> dict[str, Any]:

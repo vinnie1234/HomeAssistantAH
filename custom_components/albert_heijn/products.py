@@ -13,6 +13,10 @@ _NON_WORD = re.compile(r"[^a-z0-9 ]+")
 # A discount line names a product with one of its words of at least this length, or starts like the product
 _DISCOUNT_WORD = 5
 _DISCOUNT_PREFIX = 6
+# Shorter words are not read as abbreviations: 'br' could be anything
+_ABBREVIATION_MIN = 3
+# What a title word the receipt line does not name costs in receipt_match
+_UNNAMED_TITLE_WORD = 0.05
 
 
 def product_key(name: str) -> str:
@@ -48,6 +52,50 @@ def _folded(name: str) -> str:
 
 def _squeezed(name: str) -> str:
     return re.sub(r"[^a-z0-9]", "", _folded(name))
+
+
+def abbreviates(short: str, word: str) -> bool:
+    """Whether a receipt writes `word` as `short`: 'waldk' for 'waldkorn', 'vullng' for 'vulling', 'bol' for 'bollen'.
+
+    The short form keeps the first letter and the order of the letters, and leaves letters out.
+    """
+    if len(short) < _ABBREVIATION_MIN or short[0] != word[0]:
+        return False
+    letters = iter(word)
+    return all(letter in letters for letter in short)
+
+
+def receipt_match(receipt: frozenset[str], title: frozenset[str]) -> float:
+    """How well a product title fits the words of a receipt line, from 0 (not) to 1 (word for word).
+
+    Every word of the line must be in the title, written out or abbreviated. Words of two letters are hints only.
+    Each title word the line does not name costs a little, so 'witte bollen' fits 'witte bollen 6st' better than
+    'biologisch witte landbollen'.
+    """
+    required = [word for word in receipt if len(word) >= _ABBREVIATION_MIN] or list(receipt)
+    if not required or not title:
+        return 0.0
+    named: set[str] = set()
+    quality = 0.0
+    for word in required:
+        best, best_word = 0.0, None
+        for candidate in title:
+            if candidate == word:
+                score = 1.0
+            elif abbreviates(word, candidate) or abbreviates(candidate, word):
+                score = min(len(word), len(candidate)) / max(len(word), len(candidate))
+            else:
+                continue
+            if score > best:
+                best, best_word = score, candidate
+        if best_word is None:
+            return 0.0
+        named.add(best_word)
+        quality += best
+    # A short word that starts a title word ('ma' of 'JOHMA KIP MA' for 'mango') tells similar titles apart
+    hints = [word for word in receipt if len(word) < _ABBREVIATION_MIN]
+    hinted = {candidate for word in hints for candidate in title - named if candidate.startswith(word)}
+    return max(0.0, quality / len(required) - _UNNAMED_TITLE_WORD * len(title - named - hinted))
 
 
 def similarity(a: frozenset[str], b: frozenset[str]) -> float:

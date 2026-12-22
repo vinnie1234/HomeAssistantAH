@@ -147,7 +147,7 @@ def _habit(key: str, days: list[_Day], index: CategoryIndex) -> Habit | None:
         bonus_share=round(sum(1 for day in days if day.discounted) / len(days), 2),
         usual_quantity=float(median(quantities)),
         usual_price=round(float(median(unit_prices)), 2) if unit_prices else None,
-        product=find_product(last.name, index),
+        product=find_product(last.name, index, last.amount / last.quantity if last.quantity > 0 else None),
     )
 
 

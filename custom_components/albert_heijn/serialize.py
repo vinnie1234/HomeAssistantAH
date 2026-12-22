@@ -85,7 +85,7 @@ def receipt_to_dict(receipt: Receipt, index: CategoryIndex) -> dict[str, Any]:
     """A receipt with its lines, each with its category and, when known, the product with its picture."""
     lines = []
     for line in receipt.lines:
-        product = find_product(line.description, index)
+        product = find_product(line.description, index, line.amount / line.quantity if line.quantity > 0 else None)
         lines.append(
             {
                 "product": line.description,
