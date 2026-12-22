@@ -52,13 +52,15 @@ Na het inloggen geeft de inlogpagina van AH een adres dat begint met `appie://lo
 Een browser op een computer kan dat niet openen en laat het zonder melding vallen, dus in de adresbalk vind je het
 niet. Eén regel in de console van de browser vangt het voor je op.
 
-1. Klik op de link naar de inlogpagina van AH in het installatiescherm (Chrome, Edge of Firefox). Log nog niet in.
+1. Open een privévenster (InPrivate/Incognito, **Ctrl+Shift+N**) en open daarin de link naar de inlogpagina van AH
+   uit het installatiescherm (Chrome, Edge of Firefox). Log nog niet in. In een gewoon venster waarin je al bij AH
+   bent ingelogd slaat de pagina het inloggen over, en is het adres weg voordat de regel hieronder het kan opvangen.
 2. Druk op **F12** en open het tabblad **Console**.
 3. Plak deze regel in de console en druk op **Enter**. De eerste keer vraagt de browser misschien of je plakken
    wilt toestaan: typ wat hij vraagt (bijvoorbeeld `allow pasting`) en plak de regel opnieuw.
 
    ```js
-   (()=>{const f=window.fetch;window.fetch=async(...a)=>{const r=await f(...a);r.clone().text().then(t=>{const m=t.match(/appie:\/\/login-exit\?[^"'\\\s<]+/);if(m)prompt('Copy / Kopieer:',m[0])}).catch(()=>{});return r};console.log('OK')})()
+   (()=>{const f=window.fetch;window.fetch=async(...a)=>{const r=await f(...a);r.clone().text().then(t=>{const m=t.match(/appie:\/\/login-exit\?[^"'\\\s<;]+/);if(m)prompt('Copy / Kopieer:',m[0])}).catch(()=>{});return r};console.log('OK')})()
    ```
 
 4. Log in met het AH-account dat je wilt toevoegen. Er verschijnt een venster met het adres

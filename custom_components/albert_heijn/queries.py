@@ -8,7 +8,6 @@ from __future__ import annotations
 
 MEMBER = "query GetMember { member { __typename ...MemberData } }  fragment LoyaltyCards on Member { cards { bonus airmiles gall } }  fragment AddressData on MemberAddress { city countryCode houseNumber houseNumberExtra postalCode street }  fragment PersonalDetails on Member { address { __typename ...AddressData } dateOfBirth emailAddress gender name { first last } phoneNumber familySize }  fragment Analytics on Member { analytics { digimon firebase batch sitespect } }  fragment CompanyDetails on Member { company { id name addressInvoice { __typename ...AddressData } customOffersAllowed businessActivities { businessActivityId isMainBusinessActivity } } }  fragment MemberData on Member { __typename id isB2B ...LoyaltyCards ...PersonalDetails ...Analytics ...CompanyDetails contactSubscriptions memberships customerProfileAudiences }"
 
-SUBSCRIPTION_SUMMARY = "query SubscriptionSummary($type: String!) { subscriptionSummary(type: $type) { hasHadSubscription currentSubscriptionCode } }"
 
 UNREAD_MESSAGES = "query MessageCenterGetUnreadMessagesInfo { messageCenterGetUnreadMessagesInfo { unreadMessagesAmount urgentUnreadMessagesAmount showProfileIcon } }"
 
@@ -47,5 +46,5 @@ RECEIPT_DETAILS = (
     "id transaction { dateTime } "
     "products { name quantity amount { amount } } "
     "discounts { name amount { amount } } "
-    "discountTotal { amount } discountPersonal { amount } total { amount } } }"
+    "discountTotal { amount } discountPersonal { amount { amount } } total { amount } } }"
 )

@@ -44,10 +44,7 @@ def _account_state(account: AccountRuntime) -> dict[str, Any]:
         "person_linked": account.person is not None,
         "account": {
             **_coordinator_state(account.account),
-            **{
-                part: bool(data and getattr(data, part))
-                for part in ("premium", "messages", "stamps", "store", "bonus_box")
-            },
+            **{part: bool(data and getattr(data, part)) for part in ("messages", "stamps", "store", "bonus_box")},
         },
         "products": (
             None

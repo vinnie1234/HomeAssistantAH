@@ -15,8 +15,11 @@ class LoginCodeError(ValueError):
 
 
 def extract_login_code(pasted: str) -> str:
-    """The code of the address the login page ends on (appie://login-exit?code=...), or the code itself."""
-    text = pasted.strip()
+    """The code of the address the login page ends on (appie://login-exit?code=...), or the code itself.
+
+    The page's answer has ';307;' after the address; whatever follows a ';' is left out.
+    """
+    text = pasted.split(";", 1)[0].strip()
     if not text:
         raise LoginCodeError("nothing was pasted")
     if "code=" in text:

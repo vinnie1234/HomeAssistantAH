@@ -19,7 +19,7 @@ LOGIN_URL = (
 # browser drops it without a word. This line, pasted into the browser console before logging in, shows it in a box.
 LOGIN_SNIPPET = (
     "(()=>{const f=window.fetch;window.fetch=async(...a)=>{const r=await f(...a);"
-    "r.clone().text().then(t=>{const m=t.match(/appie:\\/\\/login-exit\\?[^\"'\\\\\\s<]+/);"
+    "r.clone().text().then(t=>{const m=t.match(/appie:\\/\\/login-exit\\?[^\"'\\\\\\s<;]+/);"
     "if(m)prompt('Copy / Kopieer:',m[0])}).catch(()=>{});return r};console.log('OK')})()"
 )
 APP_VERSION = "9.51.0"
@@ -59,17 +59,19 @@ RECEIPTS_PAGE_SIZE = 50
 RECEIPT_DETAILS_PER_REFRESH = 25
 # A guard against a list that never ends: no account has this many receipts
 RECEIPTS_MAX = 10_000
+# Raised when a fix needs the whole receipt list gone through again, to queue receipts that were skipped
+RECEIPT_LIST_VERSION = 2
 PREVIOUSLY_BOUGHT_SIZE = 1000
 STAMP_TRANSACTIONS_LIMIT = 20
 MESSAGES_LIMIT = 20
 
 # --- Bonus ---
 # PromotionsFilterSet of the app's personal Bonus Box
-FILTER_BONUS_BOX = "BONUS_BOX"
+FILTER_BONUS_BOX = "APP_BONUS_BOX"
 # Offers of these types are of one account: the household's bonus list leaves them out, the account has them
 PERSONAL_PROMOTION_TYPES = frozenset({"PERSONAL", "PERSONAL_BONUS", "BONUS_BOX"})
-# The subscription type of AH Premium
-SUBSCRIPTION_PREMIUM = "PREMIUM"
+# The membership of an account with AH Premium
+MEMBERSHIP_PREMIUM = "PREMIUM"
 
 # --- Receipt archive (Home Assistant storage, per account) ---
 STORE_VERSION = 1

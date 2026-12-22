@@ -25,7 +25,7 @@ class ArchiveData:
     pending: tuple[ReceiptSummary, ...] = ()
     # When the account was added: without history, receipts from then on are read
     started: datetime | None = None
-    # The history choice of which the whole receipt list was gone through; another choice goes through it again
+    # The history choice and list version ("12/v2") of which the whole receipt list was gone through
     history_done: str | None = None
     # Categories the user set, by product key
     overrides: dict[str, str] = field(default_factory=dict)

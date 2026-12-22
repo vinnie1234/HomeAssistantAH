@@ -24,7 +24,9 @@
       "gall": null
     },
     "memberships": [
-      "PREMIUM"
+      "MEMBER",
+      "PREMIUM",
+      "AH_MILES"
     ],
     "isB2B": false
   }

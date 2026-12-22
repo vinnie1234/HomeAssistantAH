@@ -19,7 +19,9 @@ def test_the_constants_are_the_integrations() -> None:
     assert const.CLIENT_ID == "appie"
 
 
-@pytest.mark.parametrize("pasted", ["appie://login-exit?code=abc", " 'appie://login-exit?code=abc' ", "abc"])
+@pytest.mark.parametrize(
+    "pasted", ["appie://login-exit?code=abc", " 'appie://login-exit?code=abc' ", "code=abc;307;", "abc"]
+)
 def test_login_code(pasted: str) -> None:
     assert ah_login.login_code(pasted) == "abc"
 

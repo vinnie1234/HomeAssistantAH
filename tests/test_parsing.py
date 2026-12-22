@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from dataclasses import replace
 from datetime import date
 
 import pytest
@@ -19,7 +20,6 @@ from custom_components.albert_heijn.parsing import (
     parse_receipt_page,
     parse_stamps,
     parse_store,
-    parse_subscription,
     without_typenames,
 )
 
@@ -32,12 +32,9 @@ def test_member() -> None:
     assert member.name == "Sam Tester"
     assert member.bonus_card == "2620000000001"
     assert member.address.line == "Teststraat 1, 1000AA Testdorp"
-    assert member.memberships == ("PREMIUM",)
-
-
-def test_subscription() -> None:
-    assert parse_subscription(load_fixture_json("subscription.json")).active
-    assert not parse_subscription({"subscriptionSummary": None}).active
+    assert member.memberships == ("MEMBER", "PREMIUM", "AH_MILES")
+    assert member.premium
+    assert not replace(member, memberships=("MEMBER",)).premium
 
 
 def test_messages_unread_and_urgent_first() -> None:
@@ -57,6 +54,8 @@ def test_store() -> None:
     store = parse_store(load_fixture_json("store.json"))
     assert store.id == 1234
     assert store.opening_on(date(2026, 12, 22)).closes == "22:00"
+    # The days come a week at a time
+    assert store.opening_on(date(2026, 12, 28)).opens == "08:00"
     assert store.services == ("Ophaalpunt",)
     assert parse_store({"storesFavouriteStore": None}) is None
 
