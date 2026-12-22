@@ -21,6 +21,7 @@ from .const import (
     GRAPHQL_URL,
     MESSAGES_LIMIT,
     PREVIOUSLY_BOUGHT_SIZE,
+    PRODUCT_SEARCH_SIZE,
     RECEIPTS_PAGE_SIZE,
     REFRESH_URL,
     STAMP_TRANSACTIONS_LIMIT,
@@ -152,6 +153,13 @@ class AhClient:
         """The products the account bought before, with their picture, price and bonus of now."""
         variables = {"input": {"previouslyBought": True, "size": PREVIOUSLY_BOUGHT_SIZE}}
         return _parse(parse_previously_bought, await self._query(queries.PREVIOUSLY_BOUGHT, variables))
+
+    async def async_search_products(self, text: str, previously_bought: bool) -> tuple[Product, ...]:
+        """AH's product search, for the name of a receipt line; only among products bought before, or all of them."""
+        search: dict[str, Any] = {"query": text, "size": PRODUCT_SEARCH_SIZE}
+        if previously_bought:
+            search["previouslyBought"] = True
+        return _parse(parse_previously_bought, await self._query(queries.PREVIOUSLY_BOUGHT, {"input": search}))
 
     async def async_product(self, product_id: int) -> dict[str, Any]:
         """Everything AH has of one product: ingredients, allergens, nutrition, origin, pictures, ..."""

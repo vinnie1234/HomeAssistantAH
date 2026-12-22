@@ -14,7 +14,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers.storage import Store
 
 from .const import STORE_KEY_PREFIX, STORE_VERSION
-from .models import Receipt, ReceiptLine, ReceiptSummary
+from .models import Product, Receipt, ReceiptLine, ReceiptSummary
 
 
 @dataclass(frozen=True, slots=True)
@@ -29,6 +29,12 @@ class ArchiveData:
     history_done: str | None = None
     # Categories the user set, by product key
     overrides: dict[str, str] = field(default_factory=dict)
+    # Receipt lines looked up in AH's search, by product key: the product found, or None when none fitted
+    searched: dict[str, Product | None] = field(default_factory=dict)
+
+    @property
+    def found_products(self) -> tuple[Product, ...]:
+        return tuple(product for product in self.searched.values() if product is not None)
 
     @property
     def receipt_ids(self) -> frozenset[str]:
@@ -93,6 +99,7 @@ def archive_to_dict(data: ArchiveData) -> dict[str, Any]:
         "started": data.started.isoformat() if data.started else None,
         "history_done": data.history_done,
         "overrides": data.overrides,
+        "searched": {key: _product_to_dict(product) if product else None for key, product in data.searched.items()},
     }
 
 
@@ -104,6 +111,36 @@ def archive_from_dict(raw: dict[str, Any]) -> ArchiveData:
         started=datetime.fromisoformat(started) if started else None,
         history_done=raw.get("history_done"),
         overrides=dict(raw.get("overrides") or {}),
+        searched={key: _product_from_dict(item) if item else None for key, item in (raw.get("searched") or {}).items()},
+    )
+
+
+def _product_to_dict(product: Product) -> dict[str, Any]:
+    """A product found by searching. Its bonus is left out: that changes every week."""
+    return {
+        "id": product.id,
+        "title": product.title,
+        "brand": product.brand,
+        "category": product.category,
+        "unit_size": product.unit_size,
+        "image_url": product.image_url,
+        "price_now": product.price_now,
+        "price_was": product.price_was,
+    }
+
+
+def _product_from_dict(raw: dict[str, Any]) -> Product:
+    return Product(
+        id=int(raw["id"]),
+        title=raw["title"],
+        brand=raw.get("brand"),
+        category=raw.get("category"),
+        unit_size=raw.get("unit_size"),
+        image_url=raw.get("image_url"),
+        price_now=raw.get("price_now"),
+        price_was=raw.get("price_was"),
+        bonus_label=None,
+        bonus_until=None,
     )
 
 
@@ -141,7 +178,10 @@ def merge_archives(archives: list[ArchiveData]) -> ArchiveData:
     by_id = {receipt.id: receipt for data in archives for receipt in data.receipts}
     pending = {summary.id: summary for data in archives for summary in data.pending if summary.id not in by_id}
     overrides = {key: category for data in archives for key, category in data.overrides.items()}
-    return ArchiveData(receipts=_newest_first(by_id), pending=_newest_first(pending), overrides=overrides)
+    searched = {key: product for data in archives for key, product in data.searched.items() if product is not None}
+    return ArchiveData(
+        receipts=_newest_first(by_id), pending=_newest_first(pending), overrides=overrides, searched=searched
+    )
 
 
 class ReceiptArchive:

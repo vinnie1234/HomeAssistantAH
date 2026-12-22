@@ -38,7 +38,9 @@ import voluptuous as vol
 
 from .api import AhAuthError, AhClient, AhError
 from .auth import LoginCodeError, extract_login_code, token_data
+from .categories import CATEGORIES
 from .const import (
+    CONF_ADVICE_CATEGORIES,
     CONF_HISTORY,
     CONF_LOGIN_CODE,
     CONF_LOGIN_TOKEN,
@@ -82,11 +84,18 @@ def _options_schema(current: Mapping[str, Any]) -> vol.Schema:
     history = SelectSelector(
         SelectSelectorConfig(options=list(HISTORY_CHOICES), mode=SelectSelectorMode.DROPDOWN, translation_key="history")
     )
+    # AH's own category names, as the advice shows them
+    advice_categories = SelectSelector(
+        SelectSelectorConfig(options=list(CATEGORIES), multiple=True, mode=SelectSelectorMode.DROPDOWN)
+    )
     return vol.Schema(
         {
             vol.Required(CONF_READ_RECEIPTS, default=values[CONF_READ_RECEIPTS]): BooleanSelector(),
             vol.Required(CONF_HISTORY, default=values[CONF_HISTORY]): history,
             vol.Required(CONF_SHOPPING_ADVICE, default=values[CONF_SHOPPING_ADVICE]): BooleanSelector(),
+            vol.Required(
+                CONF_ADVICE_CATEGORIES, default=list(values.get(CONF_ADVICE_CATEGORIES, CATEGORIES))
+            ): advice_categories,
             vol.Required(CONF_PREVIOUSLY_BOUGHT, default=values[CONF_PREVIOUSLY_BOUGHT]): BooleanSelector(),
         }
     )

@@ -57,7 +57,7 @@ def test_averages(summary) -> None:
 
 def test_categories_of_this_month_largest_first(summary) -> None:
     totals = [(total.category, total.amount) for total in summary.by_category_month]
-    assert totals[0] == ("Bier, wijn", 10.0)
+    assert totals[0] == ("Bier, wijn, aperitieven", 10.0)
     assert ("Zuivel, eieren", 4.68) in totals
 
 

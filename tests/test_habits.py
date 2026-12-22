@@ -15,6 +15,7 @@ from custom_components.albert_heijn.habits import (
     matching_promotion,
 )
 from custom_components.albert_heijn.models import Promotion
+from custom_components.albert_heijn.settings import Settings
 
 from .conftest import TODAY, product, receipt, weekly_receipts
 
@@ -170,3 +171,17 @@ def test_a_product_overdue_for_long_has_stopped_and_leaves_the_list() -> None:
     # Overdue by a week and a half is still on it
     a_bit_late = bought_on("RED BULL", [18, 25, 32, 39, 46])
     assert [item.name for item in advise(find_habits(tuple(a_bit_late), INDEX, TODAY), (), (), TODAY)] == ["RED BULL"]
+
+
+def test_only_the_chosen_categories_are_advised() -> None:
+    sweets = bought_on("HARIBO GOLDBEREN", [7, 14, 21, 28])
+    bread = bought_on("WITTE BOLLEN", [7, 14, 21, 28])
+    catalog = (product(1, "Haribo Goldbären", "Koek, snoep, chocolade"), product(2, "AH Witte bollen", "Bakkerij"))
+    index = build_index(catalog, {})
+    habits = find_habits(tuple(sweets + bread), index, TODAY)
+    settings = Settings(True, True, True, "12", frozenset({"Bakkerij"}))
+    assert [item.name for item in advise(habits, (), (), TODAY, settings.advises)] == ["WITTE BOLLEN"]
+    # A Bonus Box offer the user activated is advised whatever its category
+    box = offer("box", "Haribo zakken", status="ACTIVATED")
+    reasons = [item.reason for item in advise(habits, (), (box,), TODAY, settings.advises)]
+    assert reasons == [REASON_DUE, REASON_BONUS_BOX]

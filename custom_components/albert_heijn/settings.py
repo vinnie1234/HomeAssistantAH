@@ -7,7 +7,9 @@ from dataclasses import dataclass
 from datetime import date
 from typing import Any
 
+from .categories import CATEGORIES
 from .const import (
+    CONF_ADVICE_CATEGORIES,
     CONF_HISTORY,
     CONF_PREVIOUSLY_BOUGHT,
     CONF_READ_RECEIPTS,
@@ -26,6 +28,11 @@ class Settings:
     previously_bought: bool
     # One of HISTORY_CHOICES
     history: str
+    # The categories of which products are advised from habits; a category AH adds later is advised too
+    advice_categories: frozenset[str] = frozenset(CATEGORIES)
+
+    def advises(self, category: str | None) -> bool:
+        return category not in CATEGORIES or category in self.advice_categories
 
     def history_start(self, today: date, added: date) -> date | None:
         """The oldest day of which receipts are read. None: all of them.
@@ -61,4 +68,5 @@ def settings_from_options(options: Mapping[str, Any]) -> Settings:
         shopping_advice=bool(merged[CONF_SHOPPING_ADVICE]),
         previously_bought=bool(merged[CONF_PREVIOUSLY_BOUGHT]),
         history=history,
+        advice_categories=frozenset(merged.get(CONF_ADVICE_CATEGORIES, CATEGORIES)),
     )
