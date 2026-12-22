@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import pytest
 
-from custom_components.albert_heijn.products import coverage, product_key, product_words, similarity
+from custom_components.albert_heijn.products import coverage, names_discount, product_key, product_words, similarity
 
 
 @pytest.mark.parametrize(
@@ -38,3 +38,25 @@ def test_coverage_is_the_share_of_the_product_an_offer_names() -> None:
     assert coverage(eggs, product_words("Alle AH scharrel eieren")) == 1.0
     assert coverage(eggs, product_words("AH eieren")) == 0.5
     assert coverage(frozenset(), eggs) == 0.0
+
+
+@pytest.mark.parametrize(
+    ("product", "discount"),
+    [
+        ("UNOX RAGOUT", "UNOXRAGOUT"),
+        ("JOHMA SALADE", "JOHMA175GRAM"),
+        ("KATBAKVULLNG", "KATBAKKORREL"),
+        ("NESTLE MINI", "ALLENESTLEMI"),
+        ("WITTE BOLLEN", "ellbollen10s"),
+        ("AH SCHARREL EIEREN M", "AH SCHARREL EIEREN"),
+    ],
+)
+def test_names_discount_reads_the_squeezed_discount_lines_of_a_receipt(product: str, discount: str) -> None:
+    assert names_discount(product, discount)
+
+
+@pytest.mark.parametrize(
+    ("product", "discount"), [("AH VOL MELK", "MBSPECIALITE"), ("AH LIMOEN", "ahaziatitwee"), ("RED BULL", "ALLEHG")]
+)
+def test_names_discount_leaves_other_products_alone(product: str, discount: str) -> None:
+    assert not names_discount(product, discount)

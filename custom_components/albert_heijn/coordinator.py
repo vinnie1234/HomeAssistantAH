@@ -20,7 +20,7 @@ from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, Upda
 from homeassistant.util import dt as dt_util
 
 from .api import AhAuthError, AhClient, AhDataError, AhError, AhGraphQlError
-from .archive import ArchiveData, ReceiptArchive, merge_archives, with_pending, with_receipts
+from .archive import ArchiveData, ReceiptArchive, merge_archives, with_all_queued, with_pending, with_receipts
 from .categories import CategoryIndex, build_index
 from .const import (
     DOMAIN,
@@ -325,6 +325,7 @@ class ReceiptsCoordinator(DataUpdateCoordinator[Insights]):
         # The history choice and the list version: a new choice, or a fix that raised the version, goes through it again
         list_done = f"{self._settings.history}/v{RECEIPT_LIST_VERSION}"
         whole_list = data.history_done != list_done
+        read_again = (data.history_done or "").rpartition("/v")[2] != str(RECEIPT_LIST_VERSION)
         known = data.known_ids
         found: list[ReceiptSummary] = []
         offset = 0
@@ -338,7 +339,7 @@ class ReceiptsCoordinator(DataUpdateCoordinator[Insights]):
             if not whole_list and any(summary.id in known for summary in page):
                 break
             offset += len(page)
-        queued = with_pending(data, found)
+        queued = with_all_queued(data, found) if read_again else with_pending(data, found)
         return replace(queued, history_done=list_done) if whole_list else queued
 
     async def _read_queued(self, data: ArchiveData) -> ArchiveData:

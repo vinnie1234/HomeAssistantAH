@@ -59,8 +59,8 @@ RECEIPTS_PAGE_SIZE = 50
 RECEIPT_DETAILS_PER_REFRESH = 25
 # A guard against a list that never ends: no account has this many receipts
 RECEIPTS_MAX = 10_000
-# Raised when a fix needs the whole receipt list gone through again, to queue receipts that were skipped
-RECEIPT_LIST_VERSION = 2
+# Raised when a fix needs every receipt of the list read again: skipped ones, or ones read the wrong way
+RECEIPT_LIST_VERSION = 3
 PREVIOUSLY_BOUGHT_SIZE = 1000
 STAMP_TRANSACTIONS_LIMIT = 20
 MESSAGES_LIMIT = 20
@@ -96,8 +96,13 @@ DEFAULT_OPTIONS = {
 # --- Shopping habits ---
 # A product needs this many purchases on different days before it has a habit
 HABIT_MIN_PURCHASES = 3
-# A habit is regular when the spread of its intervals (coefficient of variation) stays below this
-HABIT_REGULARITY_MAX_CV = 0.6
+# A habit is regular when at least this share of its intervals lies between half and double the usual one: a holiday
+# or a busy week does not make weekly bread irregular
+HABIT_REGULAR_SHARE = 0.6
+# A product bought less often than this is not put on the list when it is due: who knows when the paracetamol runs out
+HABIT_DUE_MAX_INTERVAL_DAYS = 45
+# A due product leaves the list when it is overdue by more than its interval, or by more than this many days
+HABIT_DUE_GRACE_DAYS = 14
 # Bought with a bonus discount at least this share of the times: someone who waits for the bonus
 BONUS_BUYER_MIN_SHARE = 0.7
 # A product is due from this share of its usual interval on

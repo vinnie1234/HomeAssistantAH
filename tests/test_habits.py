@@ -143,3 +143,30 @@ def test_activated_bonus_box_offers_are_advised_once() -> None:
 def test_matching_promotion_needs_enough_of_the_product() -> None:
     assert matching_promotion("AH SCHARREL EIEREN M", (COLA, EGGS)) == EGGS
     assert matching_promotion("AH HALFVOLLE MELK", (COLA, EGGS)) is None
+
+
+def bought_on(name: str, days_ago: list[int]) -> list:
+    return [receipt(f"{name}{n}", TODAY - timedelta(days=n), [(name, 2.0, False)]) for n in days_ago]
+
+
+def test_a_holiday_does_not_make_weekly_bread_irregular() -> None:
+    bread = bought_on("WITTE BOLLEN", [7, 14, 21, 49, 56, 63, 70])
+    assert habits_by_name(bread)["WITTE BOLLEN"].regular
+    assert [item.reason for item in advise(tuple(find_habits(tuple(bread), INDEX, TODAY)), (), (), TODAY)] == [
+        REASON_DUE
+    ]
+
+
+def test_a_product_bought_every_few_months_is_not_advised_as_due() -> None:
+    # Lipton every 105 days: when it is due nobody can tell
+    lipton = bought_on("LIPTON SPARK", [100, 205, 310, 415])
+    assert habits_by_name(lipton, TODAY)["LIPTON SPARK"].interval_days == 105
+    assert advise(find_habits(tuple(lipton), INDEX, TODAY), (), (), TODAY) == ()
+
+
+def test_a_product_overdue_for_long_has_stopped_and_leaves_the_list() -> None:
+    weekly_then_stopped = bought_on("BABI PANGANG", [30, 37, 44, 51, 58])
+    assert advise(find_habits(tuple(weekly_then_stopped), INDEX, TODAY), (), (), TODAY) == ()
+    # Overdue by a week and a half is still on it
+    a_bit_late = bought_on("RED BULL", [18, 25, 32, 39, 46])
+    assert [item.name for item in advise(find_habits(tuple(a_bit_late), INDEX, TODAY), (), (), TODAY)] == ["RED BULL"]
