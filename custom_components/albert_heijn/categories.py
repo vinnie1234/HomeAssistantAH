@@ -6,12 +6,14 @@ from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 
 from .models import Product
-from .products import product_key, product_words, similarity
+from .products import product_key, product_words, receipt_match
 
 OTHER = "Overig"
 DEPOSIT = "Statiegeld"
-# A receipt line takes the category of a product the account bought before when their words overlap this much
-CATALOG_MATCH = 0.5
+# A receipt line is about a product the account bought before when the product's title fits it this well
+CATALOG_MATCH = 0.4
+# Titles that fit about as well as the best one are told apart by price: the one costing what the receipt says wins
+CATALOG_CLOSE = 0.15
 
 # Keywords per category, for products that are not in the catalog of previously bought products (yet).
 # A word matches when it is a keyword or starts with one, so "kaas" also finds "kaasplakken".
@@ -99,15 +101,27 @@ def top_level(category: str) -> str:
     return category.split("/", 1)[0].strip() or OTHER
 
 
-def find_product(description: str, index: CategoryIndex) -> Product | None:
-    """The product bought before that a receipt line is about, when one is enough like it."""
+def find_product(description: str, index: CategoryIndex, unit_price: float | None = None) -> Product | None:
+    """The product bought before that a receipt line is about, when one fits it well enough.
+
+    Receipts abbreviate ('WALDK HALF' is 'AH Extra lang lekker waldkorn volkoren half'). When several products fit
+    about as well, the one whose price is closest to what was paid for one wins.
+    """
     words = product_words(description)
-    best_score, best = 0.0, None
-    for title_words, product in index.catalog:
-        score = similarity(words, title_words)
-        if score > best_score:
-            best_score, best = score, product
-    return best if best_score >= CATALOG_MATCH else None
+    scored = [(receipt_match(words, title_words), product) for title_words, product in index.catalog]
+    fitting = [(score, product) for score, product in scored if score >= CATALOG_MATCH]
+    if not fitting:
+        return None
+    best = max(score for score, _product in fitting)
+    close = [(score, product) for score, product in fitting if score >= best - CATALOG_CLOSE]
+    if unit_price is None:
+        return max(close, key=lambda item: item[0])[1]
+    return min(close, key=lambda item: (_price_gap(item[1], unit_price), -item[0]))[1]
+
+
+def _price_gap(product: Product, unit_price: float) -> float:
+    prices = [price for price in (product.price_now, product.price_was) if price]
+    return min((abs(price - unit_price) for price in prices), default=float("inf"))
 
 
 def categorize(description: str, index: CategoryIndex) -> str:
