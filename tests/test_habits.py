@@ -62,8 +62,12 @@ def test_weekly_eggs_are_a_regular_habit() -> None:
     assert eggs.usual_price == 3.49
 
 
+# Eight weeks: cola every other week is bought four times, enough for a habit
+EIGHT_WEEKS = weekly_receipts(weeks=8)
+
+
 def test_cola_bought_only_with_a_discount_is_a_bonus_habit() -> None:
-    cola = habits_by_name()["COCA-COLA ZERO 1,5L"]
+    cola = habits_by_name(EIGHT_WEEKS)["COCA-COLA ZERO 1,5L"]
     assert cola.interval_days == 14
     assert cola.bonus_buyer
 
@@ -74,7 +78,7 @@ def test_weekly_eggs_are_advised_every_week_even_without_a_bonus() -> None:
 
 
 def test_bonus_only_cola_is_advised_only_when_it_is_in_the_bonus() -> None:
-    habits = tuple(habits_by_name().values())
+    habits = tuple(habits_by_name(EIGHT_WEEKS).values())
     assert "COCA-COLA ZERO 1,5L" not in {item.name for item in advise(habits, (EGGS,), (), TODAY)}
 
     advice = {item.name: item for item in advise(habits, (COLA,), (), TODAY)}
@@ -84,7 +88,7 @@ def test_bonus_only_cola_is_advised_only_when_it_is_in_the_bonus() -> None:
 
 def test_bonus_only_cola_is_advised_when_ah_says_the_product_is_in_the_bonus() -> None:
     index = build_index((product(7, "Coca-Cola Zero 1,5 liter", bonus="2 voor 3,00"),), {})
-    habits = find_habits(tuple(weekly_receipts()), index, TODAY)
+    habits = find_habits(tuple(EIGHT_WEEKS), index, TODAY)
     advice = {item.name: item for item in advise(habits, (), (), TODAY)}
     cola = advice["COCA-COLA ZERO 1,5L"]
     assert cola.reason == REASON_BONUS
@@ -158,11 +162,15 @@ def test_a_holiday_does_not_make_weekly_bread_irregular() -> None:
     ]
 
 
-def test_a_product_bought_every_few_months_is_not_advised_as_due() -> None:
-    # Lipton every 105 days: when it is due nobody can tell
+def test_a_product_bought_every_few_months_is_no_habit() -> None:
+    # Lipton every 105 days, or chicken snacks every 155: four times a year is not a pattern
     lipton = bought_on("LIPTON SPARK", [100, 205, 310, 415])
-    assert habits_by_name(lipton, TODAY)["LIPTON SPARK"].interval_days == 105
-    assert advise(find_habits(tuple(lipton), INDEX, TODAY), (), (), TODAY) == ()
+    assert habits_by_name(lipton, TODAY) == {}
+
+
+def test_four_purchases_are_a_habit_but_not_yet_a_regular_one() -> None:
+    assert not habits_by_name(bought_on("AH TIRAMISU", [7, 14, 21, 28]))["AH TIRAMISU"].regular
+    assert habits_by_name(bought_on("AH TIRAMISU", [7, 14, 21, 28, 35]))["AH TIRAMISU"].regular
 
 
 def test_a_product_overdue_for_long_has_stopped_and_leaves_the_list() -> None:
@@ -174,8 +182,8 @@ def test_a_product_overdue_for_long_has_stopped_and_leaves_the_list() -> None:
 
 
 def test_only_the_chosen_categories_are_advised() -> None:
-    sweets = bought_on("HARIBO GOLDBEREN", [7, 14, 21, 28])
-    bread = bought_on("WITTE BOLLEN", [7, 14, 21, 28])
+    sweets = bought_on("HARIBO GOLDBEREN", [7, 14, 21, 28, 35])
+    bread = bought_on("WITTE BOLLEN", [7, 14, 21, 28, 35])
     catalog = (product(1, "Haribo Goldbären", "Koek, snoep, chocolade"), product(2, "AH Witte bollen", "Bakkerij"))
     index = build_index(catalog, {})
     habits = find_habits(tuple(sweets + bread), index, TODAY)

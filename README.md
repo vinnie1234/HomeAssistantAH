@@ -33,9 +33,10 @@ which Albert Heijn can change at any time.
 - **Shopping advice:** the integration learns how often you buy each product. Eggs you buy every week are advised
   every week. Eggs you only buy in the bonus are only advised when they are in the bonus. A product you buy regularly
   that is in the bonus now and due soon is advised so you can stock up. Activated Bonus Box offers are on the list too.
-  A product is due when about its usual time between purchases has passed (a holiday in between does not count).
-  Products you buy less often than every six weeks are not advised as due, and a product you seem to have stopped
-  buying (overdue by more than its usual time, or by more than two weeks) leaves the list.
+  A habit is a product you bought at least four times, at least every six weeks; four times a year is no pattern.
+  It is due when about its usual time between purchases has passed (a holiday in between does not count). A product
+  you seem to have stopped buying (overdue by more than its usual time and by more than two weeks) is no habit
+  anymore and leaves the list.
 - **Bought before:** the products you bought before, with picture, price and whether they are in the bonus now.
 - **Product details:** everything AH has of a product (ingredients, allergens, nutrition, origin, pictures).
 - **Everything can be switched on or off:** reading receipts, shopping advice and products bought before.
