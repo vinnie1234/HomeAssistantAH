@@ -101,23 +101,23 @@ DEFAULT_OPTIONS = {
 }
 
 # --- Shopping habits ---
-# A product needs this many purchases on different days before it has a habit
-HABIT_MIN_PURCHASES = 3
+# A product needs this many purchases on different days before it has a habit, and this many to be called regular
+HABIT_MIN_PURCHASES = 4
+HABIT_REGULAR_MIN_PURCHASES = 5
+# A product bought less often than this is no habit: four times a year is not a pattern
+HABIT_MAX_INTERVAL_DAYS = 45
 # A habit is regular when at least this share of its intervals lies between half and double the usual one: a holiday
 # or a busy week does not make weekly bread irregular
 HABIT_REGULAR_SHARE = 0.6
-# A product bought less often than this is not put on the list when it is due: who knows when the paracetamol runs out
-HABIT_DUE_MAX_INTERVAL_DAYS = 45
-# A due product leaves the list when it is overdue by more than its interval, or by more than this many days
-HABIT_DUE_GRACE_DAYS = 14
+# A habit has stopped when it is overdue by more than its interval, and by more than this many days: a product
+# bought weekly that was not bought for a month is no habit anymore
+HABIT_STOPPED_GRACE_DAYS = 14
 # Bought with a bonus discount at least this share of the times: someone who waits for the bonus
 BONUS_BUYER_MIN_SHARE = 0.7
 # A product is due from this share of its usual interval on
 DUE_SHARE = 0.85
 # In the bonus now and due within this many days: buy it now, while it is cheap
 STOCK_UP_DAYS = 7
-# A habit not followed for this many intervals has stopped
-HABIT_LAPSED_INTERVALS = 3
 ADVICE_LIMIT = 30
 
 # Products in a sensor attribute; the services give all of them
