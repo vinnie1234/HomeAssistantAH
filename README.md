@@ -1,6 +1,9 @@
 # Albert Heijn for Home Assistant
 
-[Nederlandse versie](README.nl.md)
+[![HACS](https://img.shields.io/badge/HACS-Custom-41BDF5.svg)](https://hacs.xyz)
+[![Release](https://img.shields.io/github/v/release/vinnie1234/HomeAssistantAH)](https://github.com/vinnie1234/HomeAssistantAH/releases)
+[![Validate](https://github.com/vinnie1234/HomeAssistantAH/actions/workflows/validate.yaml/badge.svg)](https://github.com/vinnie1234/HomeAssistantAH/actions/workflows/validate.yaml)
+[![Tests](https://github.com/vinnie1234/HomeAssistantAH/actions/workflows/tests.yaml/badge.svg)](https://github.com/vinnie1234/HomeAssistantAH/actions/workflows/tests.yaml)
 
 A [HACS](https://hacs.xyz) integration for Albert Heijn. It shows the bonus, your personal Bonus Box, koopzegels,
 messages and your favourite store. It reads every receipt line by line, works out what you spend and save and on
@@ -50,9 +53,29 @@ which Albert Heijn can change at any time.
 
 ## Install
 
-1. In HACS, add `https://github.com/vinnie1234/HomeAssistantAH` as a custom repository of type *Integration*.
-2. Install *Albert Heijn* and restart Home Assistant.
-3. Go to *Settings → Devices & services → Add integration → Albert Heijn*.
+Home Assistant 2026.2 or newer.
+
+### With HACS
+
+[![Open your Home Assistant instance and open this repository in HACS.](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=vinnie1234&repository=HomeAssistantAH&category=integration)
+
+1. Click the button above, or search for *Albert Heijn* in HACS. If HACS does not find it, add
+   `https://github.com/vinnie1234/HomeAssistantAH` as a custom repository of type *Integration* first
+   (*HACS → ⋮ → Custom repositories*).
+2. Download *Albert Heijn* and restart Home Assistant.
+3. Add the integration:
+
+   [![Open your Home Assistant instance and start setting up a new integration.](https://my.home-assistant.io/badges/config_flow_start.svg)](https://my.home-assistant.io/redirect/config_flow_start/?domain=albert_heijn)
+
+   or go to *Settings → Devices & services → Add integration → Albert Heijn*.
+
+HACS tells you when there is a new version.
+
+### By hand
+
+Copy `custom_components/albert_heijn` of the [latest release](https://github.com/vinnie1234/HomeAssistantAH/releases)
+into the `custom_components` folder of your Home Assistant configuration, restart Home Assistant and add the
+integration as above.
 
 ## Logging in
 
