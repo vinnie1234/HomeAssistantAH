@@ -1,16 +1,25 @@
 # Albert Heijn for Home Assistant
 
-[![HACS](https://img.shields.io/badge/HACS-Custom-41BDF5.svg)](https://hacs.xyz)
-[![Release](https://img.shields.io/github/v/release/vinnie1234/HomeAssistantAH)](https://github.com/vinnie1234/HomeAssistantAH/releases)
+[![hacs_badge](https://img.shields.io/badge/HACS-Custom-41BDF5.svg)](https://github.com/hacs/integration)
+[![GitHub release](https://img.shields.io/github/v/release/vinnie1234/HomeAssistantAH)](https://github.com/vinnie1234/HomeAssistantAH/releases)
 [![Validate](https://github.com/vinnie1234/HomeAssistantAH/actions/workflows/validate.yaml/badge.svg)](https://github.com/vinnie1234/HomeAssistantAH/actions/workflows/validate.yaml)
 [![Tests](https://github.com/vinnie1234/HomeAssistantAH/actions/workflows/tests.yaml/badge.svg)](https://github.com/vinnie1234/HomeAssistantAH/actions/workflows/tests.yaml)
 
-A [HACS](https://hacs.xyz) integration for Albert Heijn. It shows the bonus, your personal Bonus Box, koopzegels,
-messages and your favourite store. It reads every receipt line by line, works out what you spend and save and on
-which categories, and learns your shopping habits to tell you what to buy, with this week's bonus taken into account.
+[![Add to HACS](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=vinnie1234&repository=HomeAssistantAH&category=integration)
+[![Open your Home Assistant instance](https://my.home-assistant.io/badges/config_flow_start.svg)](https://my.home-assistant.io/redirect/config_flow_start/?domain=albert_heijn)
+
+Brings your **Albert Heijn** account into Home Assistant: the bonus, your personal Bonus Box, koopzegels, messages
+and your favourite store. Every receipt is read line by line, so you see what you spend and save, and on which
+categories.
+
+The integration learns your shopping habits from your receipts and tells you what to buy on your next visit, with
+this week's bonus taken into account. Useful for a shopping list on your dashboard, or a reminder when you walk into
+the store.
 
 This is an unofficial project. It is not made, endorsed or supported by Albert Heijn. It uses the API of the AH app,
 which Albert Heijn can change at any time.
+
+---
 
 ## Features
 
@@ -51,31 +60,100 @@ which Albert Heijn can change at any time.
 - **Everything can be switched on or off:** reading receipts, shopping advice, the categories in the advice and
   products bought before.
 
-## Install
+---
 
-Home Assistant 2026.2 or newer.
+## Sensors
 
-### With HACS
+The integration is the **household**: it has a device of its own, and one device for each AH account in it. The
+examples below are for a household with an account linked to the person *Sam*. Entity ids follow the language of
+your Home Assistant when the integration is added (in Dutch, `sensor.albert_heijn_huishouden_boodschappenadvies`).
 
-[![Open your Home Assistant instance and open this repository in HACS.](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=vinnie1234&repository=HomeAssistantAH&category=integration)
+### Household
 
-1. Click the button above, or search for *Albert Heijn* in HACS. If HACS does not find it, add
+The bonus, and the receipts, spending and advice of all accounts together. A receipt that is in two accounts (a
+shared bonus card) counts once.
+
+| Sensor | Description | Icon |
+|---|---|---|
+| `sensor.albert_heijn_huishouden_bonus_week` | The bonus week number, with its start and end | 📅 |
+| `sensor.albert_heijn_huishouden_bonus_offers` | Number of national bonus offers this week | 🏷️ |
+| `sensor.albert_heijn_huishouden_spent_this_week` | Spent this week, in EUR | 💶 |
+| `sensor.albert_heijn_huishouden_spent_this_month` | Spent this month, in EUR | 💶 |
+| `sensor.albert_heijn_huishouden_saved_this_month` | Saved with the bonus this month, in EUR | 🐷 |
+| `sensor.albert_heijn_huishouden_saved_this_year` | Saved this year, in EUR | 🐷 |
+| `sensor.albert_heijn_huishouden_saved_in_total` | Saved since the first receipt, in EUR | 🐷 |
+| `sensor.albert_heijn_huishouden_receipts` | Number of receipts in the archive | 🧾 |
+| `sensor.albert_heijn_huishouden_last_receipt` | Total of the last receipt, in EUR | 🧾 |
+| `sensor.albert_heijn_huishouden_top_category_this_month` | The category you spent most on this month | 🗂️ |
+| `sensor.albert_heijn_huishouden_usual_store` | The store you visit most | 📍 |
+| `sensor.albert_heijn_huishouden_shopping_advice` | Number of products to buy on your next visit | 🛒 |
+| `sensor.albert_heijn_huishouden_shopping_habits` | Number of products you buy regularly | 🔁 |
+
+### Each account
+
+| Sensor | Description | Icon |
+|---|---|---|
+| `sensor.albert_heijn_sam_account` | Name of the account holder | 👤 |
+| `sensor.albert_heijn_sam_bonus_card` | Bonus card number | 💳 |
+| `sensor.albert_heijn_sam_unread_messages` | Unread messages in the AH app | ✉️ |
+| `sensor.albert_heijn_sam_koopzegels` | Number of koopzegels | 📮 |
+| `sensor.albert_heijn_sam_favourite_store` | Address of your favourite store | 🏪 |
+| `sensor.albert_heijn_sam_bonus_box_activated` | Bonus Box offers activated this week | 🎁 |
+| `sensor.albert_heijn_sam_bought_before_in_the_bonus` | Products you bought before that are in the bonus now | 💝 |
+| `binary_sensor.albert_heijn_sam_ah_premium` | On when the account has AH Premium | 👑 |
+| `binary_sensor.albert_heijn_sam_favourite_store_open` | On when your favourite store is open now | 🕐 |
+
+Each account also has the receipt, spending and advice sensors of the household table, for that account alone
+(`sensor.albert_heijn_sam_shopping_advice`, ...).
+
+> Turning off *Read receipts*, *Shopping advice* or *Products bought before* in the options removes their sensors.
+
+### Attributes
+
+The lists are in the attributes, with pictures where AH has one. They are not recorded in the history, to keep the
+database small.
+
+| Sensor | Attributes |
+|---|---|
+| Shopping advice | `items`: product, category, reason (`due`, `bonus`, `stock_up`, `bonus_box`), due date, quantity, bonus, image, product id |
+| Shopping habits | `habits`: product, category, times bought, every how many days, regular, bonus share, last bought, next due, usual quantity and price, image, in bonus |
+| Bonus offers, Bonus Box activated | `offers`: title, label, price now and before, period, image, link, activated; the Bonus Box also `max_activations` |
+| Last receipt | The whole receipt: date, store, total, discounts, and every line with its category, product id and image |
+| Spent this month | Last month, receipts this month, average receipt, and a total per month |
+| Saved this month, this year, in total | Saved this week, this and last month, this year and in total, the part saved on personal offers, and a total per month |
+| Top category this month | The totals per category of this month and of the last 90 days |
+| Receipts | `still_to_read` (receipts in the background queue) and the date of the first receipt |
+| Koopzegels | Full booklets, stamps in the booklet, interest, payout and the last transactions |
+| Favourite store | Store id, phone, location, today's hours, the opening hours of the coming two weeks and the services |
+| Unread messages | Urgent messages, and the messages with their title and date |
+| Bought before, in the bonus | The products with picture, price and bonus, and how many products you bought before |
+
+---
+
+## Installation
+
+1. Open **HACS** (called *Marketplace* in newer versions of Home Assistant), search for **Albert Heijn** and choose
+   **Download**. (Or use the *Add to HACS* button above.) If it is not found, add
    `https://github.com/vinnie1234/HomeAssistantAH` as a custom repository of type *Integration* first
-   (*HACS → ⋮ → Custom repositories*).
-2. Download *Albert Heijn* and restart Home Assistant.
-3. Add the integration:
+   (*⋮ → Custom repositories*).
+2. Restart Home Assistant.
+3. Go to **Settings → Devices & Services → + Add Integration**, search for **Albert Heijn** and follow the steps in
+   [Logging in](#logging-in). (Or use the *Open your Home Assistant instance* button above.)
 
-   [![Open your Home Assistant instance and start setting up a new integration.](https://my.home-assistant.io/badges/config_flow_start.svg)](https://my.home-assistant.io/redirect/config_flow_start/?domain=albert_heijn)
+Home Assistant 2026.2 or newer is needed. HACS tells you when there is a new version.
 
-   or go to *Settings → Devices & services → Add integration → Albert Heijn*.
+---
 
-HACS tells you when there is a new version.
+## Manual installation
 
-### By hand
+1. Download the `custom_components/albert_heijn` folder of the
+   [latest release](https://github.com/vinnie1234/HomeAssistantAH/releases)
+2. Copy it into the `custom_components` folder in your Home Assistant configuration directory
+3. Restart Home Assistant
+4. Go to **Settings → Devices & Services → + Add Integration**
+5. Search for **Albert Heijn**
 
-Copy `custom_components/albert_heijn` of the [latest release](https://github.com/vinnie1234/HomeAssistantAH/releases)
-into the `custom_components` folder of your Home Assistant configuration, restart Home Assistant and add the
-integration as above.
+---
 
 ## Logging in
 
@@ -142,6 +220,8 @@ Open the integration and choose **Add AH account**. Every account of the househo
 linked to its own person. To link an account to another person, or to log it in again, choose **Change person or
 login** on the account.
 
+---
+
 ## Options
 
 Open the integration and choose *Configure*:
@@ -154,28 +234,7 @@ Open the integration and choose *Configure*:
 | Categories in the advice | The categories whose products are advised. Leave out what needs no reminder, such as sweets. Activated Bonus Box offers are always advised. All of them by default. |
 | Products bought before | Read the products you bought before, with pictures and bonus. Receipt lines are matched to them, for their picture and category. |
 
-New receipts are checked every 5 minutes (only the newest page of the list); the account (messages, koopzegels,
-Bonus Box) every 30 minutes, the bonus every 3 hours and the products bought before every 6 hours.
-`albert_heijn.refresh` reads everything right away.
-
-## Entities
-
-The household device has the bonus and the spending and advice of all accounts together. Each account has its own
-device with its account data and its own spending and advice.
-
-| Entity | Household | Account |
-| --- | :-: | :-: |
-| Bonus week, Bonus offers | ✓ | |
-| Account, Bonus card, Unread messages, Koopzegels, Favourite store, Bonus Box activated | | ✓ |
-| AH Premium, Favourite store open (binary sensors) | | ✓ |
-| Bought before, in the bonus | | ✓ |
-| Spent this week, Spent this month, Top category this month | ✓ | ✓ |
-| Saved this month, Saved this year, Saved in total | ✓ | ✓ |
-| Receipts, Last receipt, Usual store | ✓ | ✓ |
-| Shopping advice, Shopping habits | ✓ | ✓ |
-
-Lists (offers, advice, habits, receipt lines) are in the attributes, with pictures where AH has one. They are not
-recorded in the history, to keep the database small.
+---
 
 ## Services
 
@@ -197,6 +256,69 @@ data:
 response_variable: receipts
 ```
 
+---
+
+## Example automations
+
+### Your shopping list when you walk into the store
+
+```yaml
+alias: "AH shopping list"
+triggers:
+  - trigger: zone
+    entity_id: person.sam
+    zone: zone.albert_heijn
+    event: enter
+conditions:
+  - condition: numeric_state
+    entity_id: sensor.albert_heijn_huishouden_shopping_advice
+    above: 0
+actions:
+  - action: notify.mobile_app_sams_phone
+    data:
+      title: "Don't forget"
+      message: >
+        {{ state_attr('sensor.albert_heijn_huishouden_shopping_advice', 'items')
+           | map(attribute='product') | join(', ') }}
+```
+
+### A message for every new receipt
+
+```yaml
+alias: "New AH receipt"
+triggers:
+  - trigger: state
+    entity_id: sensor.albert_heijn_sam_last_receipt
+conditions:
+  - condition: template
+    value_template: "{{ trigger.from_state.state not in ['unknown', 'unavailable'] }}"
+actions:
+  - action: notify.mobile_app_sams_phone
+    data:
+      message: >
+        Spent € {{ states('sensor.albert_heijn_sam_last_receipt') }}, saved
+        € {{ state_attr('sensor.albert_heijn_sam_last_receipt', 'discount') }}.
+        This month: € {{ states('sensor.albert_heijn_sam_spent_this_month') }}.
+```
+
+---
+
+## Data refresh
+
+| What | How often |
+|---|---|
+| New receipts | Every 5 minutes. Only the newest page of the receipt list is asked, and it stops at a receipt it knows, so a receipt is there within 5 minutes of paying. |
+| Older receipts | In the background, 25 every 2 minutes, until the history you chose is read. |
+| Products on receipts that match nothing bought before | Looked up in AH's search, 10 each refresh, the most bought first. |
+| Account (messages, koopzegels, store, Bonus Box) | Every 30 minutes |
+| Bonus | Every 3 hours |
+| Products bought before | Every 6 hours |
+
+`albert_heijn.refresh` reads everything right away. If AH cannot be reached, the sensors keep their last values and
+the integration tries again at the next refresh. If AH rejects the login, Home Assistant asks you to log in again.
+
+---
+
 ## Development
 
 ```bash
@@ -210,6 +332,8 @@ answers: field names, types and list lengths, never your data. Log in for it wit
 `python scripts/ah_login.py --env`, which puts a refresh token in `.env` (gitignored), then run
 `python scripts/probe.py`. With `--record` it also saves the raw answers in `scripts/probe_output/` (gitignored) to
 make test fixtures from; those files do contain your data.
+
+---
 
 ## License
 
