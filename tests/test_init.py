@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 from dataclasses import replace
 from datetime import datetime, timedelta
 from typing import Any
@@ -134,6 +135,13 @@ async def test_a_receipt_that_cannot_be_read_is_skipped(hass: HomeAssistant, moc
     entry = await setup(hass, make_entry())
     coordinator = entry.runtime_data.accounts[next(iter(entry.subentries))].receipts
     assert len(coordinator.archived.receipts) == 5
+    assert coordinator.archived.pending == ()
+    assert coordinator.archived.unreadable == {"r3"}
+
+    # The next refresh finds it on the list again, but does not ask it again
+    mock_client.async_receipt.reset_mock()
+    await coordinator.async_refresh()
+    mock_client.async_receipt.assert_not_awaited()
     assert coordinator.archived.pending == ()
 
 
@@ -300,6 +308,27 @@ async def test_set_category(hass: HomeAssistant, mock_client: Any) -> None:
     await hass.async_block_till_done()
     one = await respond(hass, "get_receipt", {"receipt_id": "r2"})
     assert one["lines"][1]["category"] == "Feest"
+
+
+async def test_a_category_set_during_a_refresh_stays(hass: HomeAssistant, mock_client: Any) -> None:
+    entry = await setup(hass, make_entry())
+    coordinator = entry.runtime_data.accounts[next(iter(entry.subentries))].receipts
+    listed = asyncio.Event()
+    release = asyncio.Event()
+    pages = mock_client.async_receipts.return_value
+
+    async def _slow_list(offset: int) -> Any:
+        listed.set()
+        await release.wait()
+        return pages
+
+    mock_client.async_receipts.side_effect = _slow_list
+    refresh = hass.async_create_task(coordinator.async_refresh())
+    await listed.wait()
+    await coordinator.async_set_category("coca cola zero", "Feest")
+    release.set()
+    await refresh
+    assert coordinator.archived.overrides == {"coca cola zero": "Feest"}
 
 
 async def test_removing_an_account_removes_its_archive(hass: HomeAssistant, mock_client: Any, hass_storage) -> None:

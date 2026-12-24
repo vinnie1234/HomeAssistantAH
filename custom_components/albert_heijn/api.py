@@ -227,6 +227,10 @@ def _is_auth_error(error: Any) -> bool:
     return code in ("UNAUTHENTICATED", "FORBIDDEN")
 
 
+# Too many requests, or too slow: asking again later works
+RETRY_LATER_STATUSES = frozenset({408, 429})
+
+
 def _messages(errors: list[Any]) -> str:
     return "; ".join(str(error.get("message", error)) if isinstance(error, dict) else str(error) for error in errors)
 
@@ -249,7 +253,7 @@ async def _post_json(
         ) as response:
             if response.status in (401, 403) or (auth_failure and response.status == 400):
                 raise AhAuthError(f"AH API rejected the login (HTTP {response.status})")
-            if response.status >= 500:
+            if response.status >= 500 or response.status in RETRY_LATER_STATUSES:
                 raise AhConnectionError(f"AH API error (HTTP {response.status})")
             if response.status >= 400:
                 raise await _refused(response)
@@ -257,7 +261,8 @@ async def _post_json(
     except (aiohttp.ClientError, TimeoutError) as err:
         raise AhConnectionError(f"Could not reach the AH API: {err}") from err
     except ValueError as err:
-        raise AhDataError(f"AH API answered with invalid JSON: {err}") from err
+        # A maintenance or error page instead of an answer: it passes
+        raise AhConnectionError(f"AH API answered with invalid JSON: {err}") from err
 
 
 async def _refused(response: aiohttp.ClientResponse) -> AhDataError:

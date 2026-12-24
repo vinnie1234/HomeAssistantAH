@@ -73,6 +73,7 @@ def _money(description: AhSensorDescription) -> AhSensorDescription:
     """The same description as a euro amount."""
     return AhSensorDescription(
         key=description.key,
+        icon=description.icon,
         value_fn=description.value_fn,
         attrs_fn=description.attrs_fn,
         available_fn=description.available_fn,
@@ -266,6 +267,7 @@ INSIGHT_SENSORS: tuple[AhSensorDescription[Insights], ...] = (
     _money(
         AhSensorDescription(
             key="last_receipt",
+            icon="mdi:receipt-text",
             value_fn=lambda data: data.spending.last_receipt.total if data.spending.last_receipt else None,
             attrs_fn=lambda data: (
                 receipt_to_dict(data.spending.last_receipt, data.index) if data.spending.last_receipt else {}

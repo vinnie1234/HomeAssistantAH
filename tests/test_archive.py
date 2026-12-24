@@ -11,8 +11,10 @@ from custom_components.albert_heijn.archive import (
     archive_from_dict,
     archive_to_dict,
     merge_archives,
+    with_all_queued,
     with_pending,
     with_receipts,
+    with_unreadable,
 )
 
 from .conftest import product, summaries, weekly_receipts
@@ -27,6 +29,7 @@ def test_archive_round_trip() -> None:
         history_done="12",
         overrides={"eieren scharrel": "Ontbijt"},
         searched={"half waldk": product(10, "AH Waldkorn volkoren half", "Bakkerij/Brood"), "maaltijd": None},
+        unreadable=frozenset({"odd"}),
     )
     assert archive_from_dict(archive_to_dict(data)) == data
 
@@ -42,6 +45,18 @@ def test_queued_receipts_are_read_and_leave_the_queue() -> None:
     assert len(read.pending) == 4
     # A receipt read already is not queued again
     assert with_pending(read, list(summaries(receipts[:2]))) == read
+
+
+def test_an_unreadable_receipt_is_not_queued_until_a_new_list_version() -> None:
+    receipts = weekly_receipts()
+    queued = with_pending(ArchiveData(), list(summaries(receipts)))
+    skipped = with_unreadable(queued, {receipts[0].id})
+    assert receipts[0].id not in {summary.id for summary in skipped.pending}
+    assert with_pending(skipped, list(summaries(receipts))) == skipped
+
+    again = with_all_queued(skipped, list(summaries(receipts)))
+    assert again.unreadable == frozenset()
+    assert receipts[0].id in {summary.id for summary in again.pending}
 
 
 def test_old_receipts_are_kept() -> None:

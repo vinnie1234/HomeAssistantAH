@@ -31,6 +31,8 @@ class ArchiveData:
     overrides: dict[str, str] = field(default_factory=dict)
     # Receipt lines looked up in AH's search, by product key: the product found, or None when none fitted
     searched: dict[str, Product | None] = field(default_factory=dict)
+    # Receipts AH sends that do not read as expected: not asked again until a new list version
+    unreadable: frozenset[str] = frozenset()
 
     @property
     def found_products(self) -> tuple[Product, ...]:
@@ -42,8 +44,8 @@ class ArchiveData:
 
     @property
     def known_ids(self) -> frozenset[str]:
-        """Receipts read or queued."""
-        return self.receipt_ids | {summary.id for summary in self.pending}
+        """Receipts read, queued or unreadable."""
+        return self.receipt_ids | {summary.id for summary in self.pending} | self.unreadable
 
 
 def receipt_to_dict(receipt: Receipt) -> dict[str, Any]:
@@ -100,6 +102,7 @@ def archive_to_dict(data: ArchiveData) -> dict[str, Any]:
         "history_done": data.history_done,
         "overrides": data.overrides,
         "searched": {key: _product_to_dict(product) if product else None for key, product in data.searched.items()},
+        "unreadable": sorted(data.unreadable),
     }
 
 
@@ -112,6 +115,7 @@ def archive_from_dict(raw: dict[str, Any]) -> ArchiveData:
         history_done=raw.get("history_done"),
         overrides=dict(raw.get("overrides") or {}),
         searched={key: _product_from_dict(item) if item else None for key, item in (raw.get("searched") or {}).items()},
+        unreadable=frozenset(raw.get("unreadable") or ()),
     )
 
 
@@ -157,9 +161,23 @@ def with_pending(data: ArchiveData, found: list[ReceiptSummary]) -> ArchiveData:
 
 
 def with_all_queued(data: ArchiveData, found: list[ReceiptSummary]) -> ArchiveData:
-    """The archive with every receipt of the list queued to be read again. What was read stays until it is."""
+    """The archive with every receipt of the list queued to be read again, the unreadable ones too.
+
+    What was read stays until it is.
+    """
     queued = {summary.id: summary for summary in (*data.pending, *found)}
-    return replace(data, pending=_newest_first(queued))
+    return replace(data, pending=_newest_first(queued), unreadable=frozenset())
+
+
+def with_unreadable(data: ArchiveData, ids: set[str]) -> ArchiveData:
+    """The archive with receipts that could not be read out of the queue, remembered so the list does not queue them."""
+    if not ids:
+        return data
+    return replace(
+        data,
+        pending=tuple(summary for summary in data.pending if summary.id not in ids),
+        unreadable=data.unreadable | ids,
+    )
 
 
 def with_receipts(data: ArchiveData, new: list[Receipt]) -> ArchiveData:
