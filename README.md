@@ -31,23 +31,24 @@ which Albert Heijn can change at any time.
 - **Account:** name, contact details, bonus card, Air Miles card, AH Premium, unread messages, koopzegels with
   booklets, interest and payout, and your favourite store with its opening hours. A binary sensor says whether the
   store is open now.
-- **Receipts:** every receipt is read line by line and kept in an archive in Home Assistant. Nothing is thrown away.
-  A new receipt is there within 5 minutes of paying. The first time, it can also read older receipts, as far back as
+- **Receipts:** every receipt is read line by line and kept in an archive in Home Assistant, for as
+  long as the account is in the integration. A new receipt is there within 5 minutes of AH listing it, which is
+  usually right after paying. The first time, it can also read older receipts, as far back as
   you choose.
 - **Spending and savings:** spent this week and this month, averages, the top category, and the amount saved this
   month, this year and in total. The part saved on the Bonus Box and personal offers is shown separately.
 - **Products on your receipts:** a receipt abbreviates (`WALDK HALF`, `KATBAKVULLNG`, `PT CROISSANT`). Each line is
   matched to a product you bought before, also when it is abbreviated or written as one word, and the price you paid
-  decides between products that fit equally well. A line that matches none of them is looked up in AH's search (a
-  few each refresh, the most bought first); a result only counts when its name fits and it costs about what you paid.
+  decides between products that fit equally well. A line that matches none of them is looked up in AH's search (products
+  bought at least twice, 10 per account each refresh, the most bought first); a result only counts when its name fits and it costs about what you paid.
   That gives the line its picture, its product number and AH's category.
 - **Categories:** AH's own main categories, with a keyword list for products AH does not know. You can set a
   category yourself with `albert_heijn.set_category`.
-- **Shopping habits:** a habit is a product you bought at least four times, at least every six weeks; four times a
-  year is no pattern. Its usual time between purchases is the median, so a holiday in between does not change it.
+- **Shopping habits:** a habit is a product you bought on at least four different days, usually at most 45 days
+  apart; four times a year is no pattern. Its usual time between purchases is the median, so a holiday in between does not change it.
   It is regular when you bought it at least five times at about that pace. A product you seem to have stopped buying
   (overdue by more than its usual time and by more than two weeks) is no habit anymore. The discount lines on your
-  receipts show which products you only buy in the bonus.
+  receipts show which products you (almost) only buy in the bonus: at least 70% of the times.
 - **Shopping advice:** what to buy on your next visit:
   - a regular product whose usual time has (nearly) passed: eggs you buy every week are advised every week;
   - a product you only buy in the bonus, when it is in the bonus now: those eggs only then;
@@ -57,8 +58,8 @@ which Albert Heijn can change at any time.
   You choose the categories that are advised: bread yes, sweets no.
 - **Bought before:** the products you bought before, with picture, price and whether they are in the bonus now.
 - **Product details:** everything AH has of a product (ingredients, allergens, nutrition, origin, pictures).
-- **Everything can be switched on or off:** reading receipts, shopping advice, the categories in the advice and
-  products bought before.
+- **Switch parts on or off:** reading receipts, shopping advice, the categories in the advice and products bought
+  before. The bonus and account sensors are always there.
 
 ---
 
@@ -110,29 +111,31 @@ Each account also has the receipt, spending and advice sensors of the household 
 
 ### Attributes
 
-The lists are in the attributes, with pictures where AH has one. They are not recorded in the history, to keep the
-database small.
+The lists are in the attributes, with pictures where AH has one. The long lists (offers, receipt lines, advice,
+habits, products, months, categories, opening hours) are not recorded in the history, to keep the database small.
 
 | Sensor | Attributes |
 |---|---|
 | Shopping advice | `items`: product, category, reason (`due`, `bonus`, `stock_up`, `bonus_box`), due date, quantity, bonus, image, product id |
 | Shopping habits | `habits`: product, category, times bought, every how many days, regular, bonus share, last bought, next due, usual quantity and price, image, in bonus |
-| Bonus offers, Bonus Box activated | `offers`: title, label, price now and before, period, image, link, activated; the Bonus Box also `max_activations` |
+| Bonus offers, Bonus Box activated | `offers`: title, label, price now and before, end date (`until`), image, link, activated; the Bonus Box also `max_activations` |
 | Last receipt | The whole receipt: date, store, total, discounts, and every line with its category, product id and image |
-| Spent this month | Last month, receipts this month, average receipt, and a total per month |
-| Saved this month, this year, in total | Saved this week, this and last month, this year and in total, the part saved on personal offers, and a total per month |
+| Spent this month | Last month, receipts this month, the average receipt of the last 90 days, and a total per month for the last 12 months |
+| Saved this month | Saved this week, this and last month, this year and in total, and the part of each saved on personal offers |
+| Saved this year | The part saved on personal offers, and the amount saved per month |
+| Saved in total | The part saved on personal offers, and the date of the first receipt |
 | Top category this month | The totals per category of this month and of the last 90 days |
 | Receipts | `still_to_read` (receipts in the background queue) and the date of the first receipt |
 | Koopzegels | Full booklets, stamps in the booklet, interest, payout and the last transactions |
 | Favourite store | Store id, phone, location, today's hours, the opening hours of the coming two weeks and the services |
-| Unread messages | Urgent messages, and the messages with their title and date |
-| Bought before, in the bonus | The products with picture, price and bonus, and how many products you bought before |
+| Unread messages | The number of urgent unread messages, and the last 20 messages with their title and date |
+| Bought before, in the bonus | The products (at most 50) with picture, price and bonus, and how many products you bought before |
 
 ---
 
 ## Installation
 
-1. Open **HACS** (called *Marketplace* in newer versions of Home Assistant), search for **Albert Heijn** and choose
+1. Open **HACS**, search for **Albert Heijn** and choose
    **Download**. (Or use the *Add to HACS* button above.) If it is not found, add
    `https://github.com/vinnie1234/HomeAssistantAH` as a custom repository of type *Integration* first
    (*⋮ → Custom repositories*).
@@ -241,8 +244,8 @@ Open the integration and choose *Configure*:
 | Service | What it does |
 | --- | --- |
 | `albert_heijn.refresh` | Read everything now. |
-| `albert_heijn.set_category` | Put a product in a category of your own, for every account. An empty category goes back to the automatic one. |
-| `albert_heijn.get_receipts` | All archived receipts, newest first, of the household or of one person, optionally between two dates. Answers with data. |
+| `albert_heijn.set_category` | Put a product in a category of your own, for every account. An empty category goes back to the automatic one. Needs *Read receipts* on. |
+| `albert_heijn.get_receipts` | The archived receipts without their lines, newest first (at most `limit`, default 100), of the household or of one person, optionally between two dates, with their count, total and savings. Answers with data. |
 | `albert_heijn.get_receipt` | One receipt with all its lines, categories and product pictures. Answers with data. |
 | `albert_heijn.get_previously_bought` | The products bought before, optionally only those in the bonus. Answers with data. |
 | `albert_heijn.get_product` | Everything AH has of one product. Answers with data. |
@@ -261,6 +264,8 @@ response_variable: receipts
 ## Example automations
 
 ### Your shopping list when you walk into the store
+
+Make a zone around your store first (*Settings → Areas, labels & zones → Zones*), here `zone.albert_heijn`.
 
 ```yaml
 alias: "AH shopping list"
@@ -289,9 +294,10 @@ alias: "New AH receipt"
 triggers:
   - trigger: state
     entity_id: sensor.albert_heijn_sam_last_receipt
+    attribute: id
 conditions:
   - condition: template
-    value_template: "{{ trigger.from_state.state not in ['unknown', 'unavailable'] }}"
+    value_template: "{{ trigger.from_state is not none and trigger.from_state.attributes.id is not none }}"
 actions:
   - action: notify.mobile_app_sams_phone
     data:
@@ -307,24 +313,24 @@ actions:
 
 | What | How often |
 |---|---|
-| New receipts | Every 5 minutes. Only the newest page of the receipt list is asked, and it stops at a receipt it knows, so a receipt is there within 5 minutes of paying. |
+| New receipts | Every 5 minutes. Only the newest page of the receipt list is asked, and it stops at a receipt it knows. |
 | Older receipts | In the background, 25 every 2 minutes, until the history you chose is read. |
-| Products on receipts that match nothing bought before | Looked up in AH's search, 10 each refresh, the most bought first. |
+| Products on receipts that match nothing bought before | Looked up in AH's search: products bought at least twice, 10 per account each refresh, the most bought first. |
 | Account (messages, koopzegels, store, Bonus Box) | Every 30 minutes |
 | Bonus | Every 3 hours |
 | Products bought before | Every 6 hours |
 
-`albert_heijn.refresh` reads everything right away. If AH cannot be reached, the sensors keep their last values and
-the integration tries again at the next refresh. If AH rejects the login, Home Assistant asks you to log in again.
+`albert_heijn.refresh` reads everything right away. If AH cannot be reached, the sensors of that part are unavailable
+until the next refresh succeeds. The receipt sensors keep their values, because the receipts are archived. If AH rejects the login, Home Assistant asks you to log in again.
 
 ---
 
 ## Development
 
 ```bash
-python -m venv .venv && . .venv/bin/activate
-pip install -r requirements_test.txt
-bash scripts/check.sh   # ruff, formatting and the tests
+python -m venv .venv
+.venv/bin/pip install -r requirements_test.txt
+AH_VENV=.venv bash scripts/check.sh   # ruff (fixes and formats) and the tests
 ```
 
 `scripts/probe.py` runs every query of the integration once against the live API and prints the structure of the

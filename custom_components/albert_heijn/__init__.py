@@ -114,7 +114,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: AhConfigEntry) -> bool:
 
     accounts = list(runtime.accounts.values())
     # A failed first refresh must not block setup: its entities stay unavailable and it retries on its own.
-    # A rejected login does stop it, through ConfigEntryAuthFailed, which starts a new login.
+    # A rejected login starts a new login (reauth) and the rest of the household carries on.
     await asyncio.gather(
         *(account.account.async_refresh() for account in accounts),
         *(account.products.async_refresh() for account in accounts if account.products),
@@ -131,10 +131,11 @@ async def async_setup_entry(hass: HomeAssistant, entry: AhConfigEntry) -> bool:
         current = _settings(updated)
         if current == snapshot:
             return
-        # An account that was removed takes its receipt archive along
+        await hass.config_entries.async_reload(updated.entry_id)
+        # An account that was removed takes its receipt archive along. After the reload: until then its receipts
+        # could still be refreshed and saved again.
         before = {member for member, _person in snapshot[0].values()}
         await _async_remove_archives(hass, before - {member for member, _person in current[0].values()})
-        await hass.config_entries.async_reload(updated.entry_id)
 
     entry.async_on_unload(entry.add_update_listener(_async_entry_updated))
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)

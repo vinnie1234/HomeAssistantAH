@@ -300,7 +300,12 @@ class AccountSubentryFlow(ConfigSubentryFlow):
                 else:
                     data.update(token_data(result[0]))
             if not errors:
-                return self.async_update_and_abort(self._get_entry(), subentry, data=data)
+                entry = self._get_entry()
+                result = self.async_update_and_abort(entry, subentry, data=data)
+                if wants_login(user_input):
+                    # The running client still has the old login; new tokens alone do not reload the household
+                    self.hass.config_entries.async_schedule_reload(entry.entry_id)
+                return result
         return self.async_show_form(
             step_id="reconfigure",
             data_schema=_reconfigure_schema(subentry.data.get(CONF_PERSON)),

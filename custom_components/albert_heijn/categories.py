@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from collections import Counter
 from collections.abc import Iterable, Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 from .models import Product, Receipt, ReceiptLine
 from .products import product_key, product_words, receipt_match
@@ -126,6 +126,8 @@ class CategoryIndex:
     overrides: Mapping[str, str]
     # (words of the product title, the product) for each previously bought product
     catalog: tuple[tuple[frozenset[str], Product], ...]
+    # What find_product answered, by (receipt line, price paid): an analysis asks the same lines over and over
+    found: dict[tuple[str, float | None], Product | None] = field(default_factory=dict, compare=False, repr=False)
 
 
 def build_index(products: Iterable[Product], overrides: Mapping[str, str]) -> CategoryIndex:
@@ -146,6 +148,13 @@ def find_product(description: str, index: CategoryIndex, unit_price: float | Non
     Receipts abbreviate ('WALDK HALF' is 'AH Extra lang lekker waldkorn volkoren half'). When several products fit
     about as well, the one whose price is closest to what was paid for one wins.
     """
+    key = (description, unit_price)
+    if key not in index.found:
+        index.found[key] = _best_product(description, index, unit_price)
+    return index.found[key]
+
+
+def _best_product(description: str, index: CategoryIndex, unit_price: float | None) -> Product | None:
     words = product_words(description)
     scored = [(receipt_match(words, title_words), product) for title_words, product in index.catalog]
     fitting = [(score, product) for score, product in scored if score >= CATALOG_MATCH]

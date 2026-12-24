@@ -152,6 +152,26 @@ async def test_reconfigure_changes_the_person(hass: HomeAssistant, mock_client: 
     assert entry.subentries[subentry_id].data["person"] == "person.kim"
 
 
+async def test_reconfigure_with_a_new_login_uses_it_right_away(hass: HomeAssistant, mock_client: Any) -> None:
+    entry = make_entry()
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    (subentry_id,) = entry.subentries
+    mock_client.client_class.async_login.return_value = type(mock_client.client_class.async_login.return_value)(
+        "access-new", "refresh-new", 4_000_000_000.0
+    )
+    result = await hass.config_entries.subentries.async_init(
+        (entry.entry_id, SUBENTRY_ACCOUNT), context={"source": SOURCE_RECONFIGURE, "subentry_id": subentry_id}
+    )
+    result = await hass.config_entries.subentries.async_configure(result["flow_id"], {"login_code": "abc"})
+    await hass.async_block_till_done()
+    assert result["reason"] == "reconfigure_successful"
+    # The household was set up again, with a client on the new login
+    tokens = mock_client.client_class.call_args.args[1]
+    assert tokens.refresh_token == "refresh-new"
+
+
 async def test_reconfigure_with_another_account_fails(hass: HomeAssistant, mock_client: Any) -> None:
     entry = make_entry()
     entry.add_to_hass(hass)

@@ -64,7 +64,7 @@ async def async_get_config_entry_diagnostics(hass: HomeAssistant, entry: AhConfi
             "week": bonus.period.week if bonus else None,
             "offers": len(bonus.promotions) if bonus else None,
         },
-        "settings": asdict(runtime.settings),
+        "settings": {**asdict(runtime.settings), "advice_categories": sorted(runtime.settings.advice_categories)},
         "household": _insights_state(runtime.household.data) if runtime.household else None,
         # Numbered, not by member id: that says whose account it is
         "accounts": [_account_state(account) for account in runtime.accounts.values()],

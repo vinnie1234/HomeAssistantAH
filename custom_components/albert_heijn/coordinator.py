@@ -16,17 +16,27 @@ import logging
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.exceptions import ConfigEntryAuthFailed
+from homeassistant.helpers.debounce import Debouncer
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 from homeassistant.util import dt as dt_util
 
 from .api import AhAuthError, AhClient, AhDataError, AhError, AhGraphQlError
-from .archive import ArchiveData, ReceiptArchive, merge_archives, with_all_queued, with_pending, with_receipts
+from .archive import (
+    ArchiveData,
+    ReceiptArchive,
+    merge_archives,
+    with_all_queued,
+    with_pending,
+    with_receipts,
+    with_unreadable,
+)
 from .categories import CategoryIndex, build_index, find_product, price_fits, unit_price, unknown_lines
 from .const import (
     DOMAIN,
     PERSONAL_PROMOTION_TYPES,
     PRODUCT_SEARCH_MIN_PURCHASES,
     PRODUCT_SEARCHES_PER_REFRESH,
+    REANALYSE_COOLDOWN_SECONDS,
     RECEIPT_DETAILS_PER_REFRESH,
     RECEIPT_LIST_VERSION,
     RECEIPTS_MAX,
@@ -235,6 +245,78 @@ def analyse(
     )
 
 
+@dataclass(frozen=True, slots=True)
+class _Inputs:
+    """Everything an analysis uses."""
+
+    archive: ArchiveData
+    products: tuple[Product, ...]
+    promotions: tuple[Promotion, ...]
+    activated: tuple[Promotion, ...]
+    today: date
+    settings: Settings
+
+
+class _Analyser:
+    """Runs `analyse` in the executor, and only when something it uses changed.
+
+    Matching every receipt line to the products bought before takes seconds for a long history: in the event loop
+    that would freeze Home Assistant. Most refreshes find nothing new and get the last answer.
+    """
+
+    def __init__(self, hass: HomeAssistant) -> None:
+        self._hass = hass
+        self._last: tuple[_Inputs, Insights] | None = None
+
+    async def async_analyse(self, inputs: _Inputs) -> Insights:
+        if self._last is not None and self._last[0] == inputs:
+            return self._last[1]
+        insights = await self._hass.async_add_executor_job(
+            analyse,
+            inputs.archive,
+            inputs.products,
+            inputs.promotions,
+            inputs.activated,
+            inputs.today,
+            inputs.settings,
+        )
+        self._last = (inputs, insights)
+        return insights
+
+
+class _ReanalysingCoordinator(DataUpdateCoordinator[Insights]):
+    """A coordinator whose data follows other coordinators: their changes are analysed again, together."""
+
+    def __init__(self, hass: HomeAssistant, entry: ConfigEntry, name: str, update_interval: timedelta | None) -> None:
+        super().__init__(hass, _LOGGER, name=name, config_entry=entry, update_interval=update_interval)
+        self._analyser = _Analyser(hass)
+        self._reanalyser = Debouncer(
+            hass, _LOGGER, cooldown=REANALYSE_COOLDOWN_SECONDS, immediate=True, function=self._async_reanalyse
+        )
+
+    def _inputs(self) -> _Inputs | None:
+        """What to analyse; None while there is nothing yet."""
+        raise NotImplementedError
+
+    async def _async_analyse(self) -> Insights:
+        inputs = self._inputs()
+        if inputs is None:
+            raise UpdateFailed("Nothing to analyse yet")
+        return await self._analyser.async_analyse(inputs)
+
+    @callback
+    def async_reanalyse(self) -> None:
+        self._reanalyser.async_schedule_call()
+
+    async def _async_reanalyse(self) -> None:
+        if self._inputs() is not None:
+            self.async_set_updated_data(await self._async_analyse())
+
+    async def async_shutdown(self) -> None:
+        self._reanalyser.async_shutdown()
+        await super().async_shutdown()
+
+
 def unique_offers(offers: Iterable[Promotion]) -> tuple[Promotion, ...]:
     """Offers activated in several accounts count once."""
     return tuple({offer.id: offer for offer in offers}.values())
@@ -253,7 +335,7 @@ def _products(products: ProductsCoordinator | None) -> tuple[Product, ...]:
     return products.data if products is not None and products.data else ()
 
 
-class ReceiptsCoordinator(DataUpdateCoordinator[Insights]):
+class ReceiptsCoordinator(_ReanalysingCoordinator):
     """Reads the receipts of one account into its archive and analyses it.
 
     Each refresh goes through the receipt list for receipts it does not know yet, and reads a batch of them in full.
@@ -272,13 +354,7 @@ class ReceiptsCoordinator(DataUpdateCoordinator[Insights]):
         settings: Settings,
         title: str,
     ) -> None:
-        super().__init__(
-            hass,
-            _LOGGER,
-            name=f"{DOMAIN} receipts {title}",
-            config_entry=entry,
-            update_interval=RECEIPTS_INTERVAL,
-        )
+        super().__init__(hass, entry, f"{DOMAIN} receipts {title}", RECEIPTS_INTERVAL)
         self._client = client
         self._archive = archive
         self._bonus, self._account, self._products = sources
@@ -311,18 +387,23 @@ class ReceiptsCoordinator(DataUpdateCoordinator[Insights]):
             _raise_for(err)
         updated = self.archived
         self.update_interval = BACKFILL_INTERVAL if updated.pending else RECEIPTS_INTERVAL
-        return self._analyse()
+        return await self._async_analyse()
 
     async def _async_keep(self, before: ArchiveData, after: ArchiveData) -> ArchiveData:
         """Save the archive when it changed, and use it from now on."""
+        if self._archived is not None:
+            # A category set while the refresh waited on AH is newer than the copy the refresh started with
+            after = replace(after, overrides=self._archived.overrides)
         if after != before:
             await self._archive.async_save(after)
         self._archived = after
         return after
 
-    def _analyse(self) -> Insights:
-        return analyse(
-            self.archived,
+    def _inputs(self) -> _Inputs | None:
+        if self._archived is None:
+            return None
+        return _Inputs(
+            self._archived,
             _products(self._products),
             _promotions(self._bonus),
             _activated(self._account),
@@ -408,10 +489,7 @@ class ReceiptsCoordinator(DataUpdateCoordinator[Insights]):
             read.append(replace(receipt, store=summary.store, date_time=summary.date_time))
         if read:
             _LOGGER.debug("Read %d receipts, %d still queued", len(read), len(data.pending) - len(read))
-        updated = with_receipts(data, read)
-        if unreadable:
-            updated = replace(updated, pending=tuple(s for s in updated.pending if s.id not in unreadable))
-        return updated
+        return with_unreadable(with_receipts(data, read), unreadable)
 
     async def async_set_category(self, product_key: str, category: str | None) -> None:
         """The user's category of a product; None goes back to the automatic one."""
@@ -421,19 +499,14 @@ class ReceiptsCoordinator(DataUpdateCoordinator[Insights]):
             overrides[product_key] = category
         self._archived = replace(data, overrides=overrides)
         await self._archive.async_save(self._archived)
-        self.async_set_updated_data(self._analyse())
-
-    @callback
-    def async_reanalyse(self) -> None:
-        if self._archived is not None:
-            self.async_set_updated_data(self._analyse())
+        self.async_set_updated_data(await self._async_analyse())
 
 
 # The parts of one account the household takes together
 type AccountSources = tuple[AccountCoordinator, ReceiptsCoordinator, ProductsCoordinator | None]
 
 
-class HouseholdCoordinator(DataUpdateCoordinator[Insights]):
+class HouseholdCoordinator(_ReanalysingCoordinator):
     """The receipts of all accounts together. It asks no API: it follows the other coordinators."""
 
     def __init__(
@@ -444,21 +517,17 @@ class HouseholdCoordinator(DataUpdateCoordinator[Insights]):
         accounts: Callable[[], list[AccountSources]],
         settings: Settings,
     ) -> None:
-        super().__init__(hass, _LOGGER, name=f"{DOMAIN} household", config_entry=entry, update_interval=None)
+        super().__init__(hass, entry, f"{DOMAIN} household", None)
         self._bonus = bonus
         self._accounts = accounts
         self._settings = settings
 
     async def _async_update_data(self) -> Insights:
-        return self._analyse()
+        return await self._async_analyse()
 
-    def _analyse(self) -> Insights:
+    def _inputs(self) -> _Inputs:
         accounts = self._accounts()
         archive = merge_archives([receipts.archived for _account, receipts, _products in accounts])
         activated = unique_offers(offer for account, _receipts, _products in accounts for offer in _activated(account))
         products = unique_products(product for *_rest, coordinator in accounts for product in _products(coordinator))
-        return analyse(archive, products, _promotions(self._bonus), activated, dt_util.now().date(), self._settings)
-
-    @callback
-    def async_reanalyse(self) -> None:
-        self.async_set_updated_data(self._analyse())
+        return _Inputs(archive, products, _promotions(self._bonus), activated, dt_util.now().date(), self._settings)

@@ -55,6 +55,8 @@ SCAN_INTERVAL_RECEIPTS_MIN = 5
 SCAN_INTERVAL_PRODUCTS_HOURS = 6
 # While older receipts are still being read, the receipts refresh this often
 SCAN_INTERVAL_BACKFILL_MIN = 2
+# Changes that come together (a refresh of the bonus and the account) are analysed once
+REANALYSE_COOLDOWN_SECONDS = 2
 # Receipts per page of the receipt list, and how many new receipts are read in full per refresh
 RECEIPTS_PAGE_SIZE = 50
 RECEIPT_DETAILS_PER_REFRESH = 25
