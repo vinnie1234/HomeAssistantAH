@@ -35,7 +35,7 @@ from .const import (
     SCAN_INTERVAL_BACKFILL_MIN,
     SCAN_INTERVAL_BONUS_HOURS,
     SCAN_INTERVAL_PRODUCTS_HOURS,
-    SCAN_INTERVAL_RECEIPTS_HOURS,
+    SCAN_INTERVAL_RECEIPTS_MIN,
 )
 from .habits import Advice, Habit, advise, find_habits
 from .models import (
@@ -57,7 +57,7 @@ from .spending import SpendingSummary, summarize
 
 _LOGGER = logging.getLogger(__name__)
 
-RECEIPTS_INTERVAL = timedelta(hours=SCAN_INTERVAL_RECEIPTS_HOURS)
+RECEIPTS_INTERVAL = timedelta(minutes=SCAN_INTERVAL_RECEIPTS_MIN)
 BACKFILL_INTERVAL = timedelta(minutes=SCAN_INTERVAL_BACKFILL_MIN)
 
 
@@ -304,15 +304,21 @@ class ReceiptsCoordinator(DataUpdateCoordinator[Insights]):
             except AhError as err:
                 # The receipts in the queue can still be read, and the archive has everything read before
                 _LOGGER.warning("Could not read the AH receipt list: %s", err)
-            updated = await self._read_queued(updated)
-            updated = await self._search_unknown(updated)
+            updated = await self._async_keep(stored, await self._read_queued(updated))
+            # Receipts are kept before the products are looked up: a search can take long or fail
+            await self._async_keep(updated, await self._search_unknown(updated))
         except AhAuthError as err:
             _raise_for(err)
-        if updated != stored:
-            await self._archive.async_save(updated)
-        self._archived = updated
+        updated = self.archived
         self.update_interval = BACKFILL_INTERVAL if updated.pending else RECEIPTS_INTERVAL
         return self._analyse()
+
+    async def _async_keep(self, before: ArchiveData, after: ArchiveData) -> ArchiveData:
+        """Save the archive when it changed, and use it from now on."""
+        if after != before:
+            await self._archive.async_save(after)
+        self._archived = after
+        return after
 
     def _analyse(self) -> Insights:
         return analyse(

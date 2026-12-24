@@ -190,6 +190,17 @@ async def test_receipt_lines_that_match_nothing_are_looked_up_once(hass: HomeAss
     mock_client.async_search_products.assert_not_awaited()
 
 
+async def test_a_failing_product_search_keeps_the_receipts_read(
+    hass: HomeAssistant, mock_client: Any, hass_storage
+) -> None:
+    mock_client.async_search_products.side_effect = AhConnectionError("timeout")
+    entry = await setup(hass, make_entry())
+    coordinator = entry.runtime_data.accounts[next(iter(entry.subentries))].receipts
+    assert len(coordinator.archived.receipts) == len(weekly_receipts())
+    assert len(hass_storage["albert_heijn_receipts_1001"]["data"]["receipts"]) == len(weekly_receipts())
+    assert coordinator.update_interval == RECEIPTS_INTERVAL
+
+
 async def test_a_connection_error_keeps_what_was_read(hass: HomeAssistant, mock_client: Any) -> None:
     receipts = weekly_receipts()
     by_id = {r.id: r for r in receipts}
