@@ -20,7 +20,8 @@ which Albert Heijn can change at any time.
   booklets, interest and payout, and your favourite store with its opening hours. A binary sensor says whether the
   store is open now.
 - **Receipts:** every receipt is read line by line and kept in an archive in Home Assistant. Nothing is thrown away.
-  The first time, it can also read older receipts, as far back as you choose.
+  A new receipt is there within 5 minutes of paying. The first time, it can also read older receipts, as far back as
+  you choose.
 - **Spending and savings:** spent this week and this month, averages, the top category, and the amount saved this
   month, this year and in total. The part saved on the Bonus Box and personal offers is shown separately.
 - **Products on your receipts:** a receipt abbreviates (`WALDK HALF`, `KATBAKVULLNG`, `PT CROISSANT`). Each line is
@@ -30,16 +31,22 @@ which Albert Heijn can change at any time.
   That gives the line its picture, its product number and AH's category.
 - **Categories:** AH's own main categories, with a keyword list for products AH does not know. You can set a
   category yourself with `albert_heijn.set_category`.
-- **Shopping advice:** the integration learns how often you buy each product. Eggs you buy every week are advised
-  every week. Eggs you only buy in the bonus are only advised when they are in the bonus. A product you buy regularly
-  that is in the bonus now and due soon is advised so you can stock up. Activated Bonus Box offers are on the list too.
-  A habit is a product you bought at least four times, at least every six weeks; four times a year is no pattern.
-  It is due when about its usual time between purchases has passed (a holiday in between does not count). A product
-  you seem to have stopped buying (overdue by more than its usual time and by more than two weeks) is no habit
-  anymore and leaves the list.
+- **Shopping habits:** a habit is a product you bought at least four times, at least every six weeks; four times a
+  year is no pattern. Its usual time between purchases is the median, so a holiday in between does not change it.
+  It is regular when you bought it at least five times at about that pace. A product you seem to have stopped buying
+  (overdue by more than its usual time and by more than two weeks) is no habit anymore. The discount lines on your
+  receipts show which products you only buy in the bonus.
+- **Shopping advice:** what to buy on your next visit:
+  - a regular product whose usual time has (nearly) passed: eggs you buy every week are advised every week;
+  - a product you only buy in the bonus, when it is in the bonus now: those eggs only then;
+  - a product that is due within a week and in the bonus now, so you can stock up;
+  - the Bonus Box offers you activated.
+
+  You choose the categories that are advised: bread yes, sweets no.
 - **Bought before:** the products you bought before, with picture, price and whether they are in the bonus now.
 - **Product details:** everything AH has of a product (ingredients, allergens, nutrition, origin, pictures).
-- **Everything can be switched on or off:** reading receipts, shopping advice and products bought before.
+- **Everything can be switched on or off:** reading receipts, shopping advice, the categories in the advice and
+  products bought before.
 
 ## Install
 
@@ -122,10 +129,11 @@ Open the integration and choose *Configure*:
 | Read receipts back to | The first time, read older receipts too: only new ones, 3, 6, 12 or 24 months, or everything. They are read in the background, 25 every 2 minutes. Choosing further back later reads the missing ones. |
 | Shopping advice | Learn your habits and advise what to buy. |
 | Categories in the advice | The categories whose products are advised. Leave out what needs no reminder, such as sweets. Activated Bonus Box offers are always advised. All of them by default. |
-| Products bought before | Read the products you bought before, with pictures and bonus. Also improves the categories. |
+| Products bought before | Read the products you bought before, with pictures and bonus. Receipt lines are matched to them, for their picture and category. |
 
 New receipts are checked every 5 minutes (only the newest page of the list); the account (messages, koopzegels,
-Bonus Box) every 30 minutes, the bonus every 3 hours and the products bought before every 6 hours. `albert_heijn.refresh` reads everything right away.
+Bonus Box) every 30 minutes, the bonus every 3 hours and the products bought before every 6 hours.
+`albert_heijn.refresh` reads everything right away.
 
 ## Entities
 
