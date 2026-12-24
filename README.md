@@ -124,6 +124,9 @@ Open the integration and choose *Configure*:
 | Categories in the advice | The categories whose products are advised. Leave out what needs no reminder, such as sweets. Activated Bonus Box offers are always advised. All of them by default. |
 | Products bought before | Read the products you bought before, with pictures and bonus. Also improves the categories. |
 
+New receipts are checked every 15 minutes; the account (messages, koopzegels, Bonus Box) every 30 minutes, the bonus
+every 3 hours and the products bought before every 6 hours. `albert_heijn.refresh` reads everything right away.
+
 ## Entities
 
 The household device has the bonus and the spending and advice of all accounts together. Each account has its own

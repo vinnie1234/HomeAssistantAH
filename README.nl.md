@@ -128,6 +128,9 @@ Open de integratie en kies *Configureren*:
 | Categorieën in het advies | De categorieën waarvan producten worden geadviseerd. Laat weg waar je geen herinnering voor nodig hebt, zoals snoep. Geactiveerde Bonus Box-aanbiedingen worden altijd geadviseerd. Standaard staan ze allemaal aan. |
 | Eerder gekochte producten | De producten lezen die je eerder kocht, met plaatjes en bonus. Maakt ook de categorieën beter. |
 
+Nieuwe kassabonnen worden elke 15 minuten opgehaald; het account (berichten, koopzegels, Bonus Box) elke 30 minuten,
+de bonus elke 3 uur en de eerder gekochte producten elke 6 uur. `albert_heijn.refresh` leest alles meteen.
+
 ## Entiteiten
 
 Het apparaat van het huishouden heeft de bonus, en de uitgaven en het advies van alle accounts samen. Elk account

@@ -50,7 +50,8 @@ CONF_PERSON = "person"
 # --- Refresh ---
 SCAN_INTERVAL_ACCOUNT_MIN = 30
 SCAN_INTERVAL_BONUS_HOURS = 3
-SCAN_INTERVAL_RECEIPTS_HOURS = 2
+# A receipt is on the list right after paying: checking the list is one small request, so it is checked often
+SCAN_INTERVAL_RECEIPTS_MIN = 15
 SCAN_INTERVAL_PRODUCTS_HOURS = 6
 # While older receipts are still being read, the receipts refresh this often
 SCAN_INTERVAL_BACKFILL_MIN = 2
