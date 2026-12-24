@@ -21,7 +21,8 @@ API van de AH-app, en die kan Albert Heijn op elk moment veranderen.
   boekjes, rente en uitbetaling, en je favoriete winkel met openingstijden. Een binaire sensor zegt of de winkel nu
   open is.
 - **Kassabonnen:** elke bon wordt regel voor regel gelezen en bewaard in een archief in Home Assistant. Er wordt niets
-  weggegooid. De eerste keer kan hij ook oudere bonnen ophalen, zo ver terug als je kiest.
+  weggegooid. Een nieuwe bon staat er binnen 5 minuten na het afrekenen. De eerste keer kan hij ook oudere bonnen
+  ophalen, zo ver terug als je kiest.
 - **Uitgaven en besparing:** uitgegeven deze week en deze maand, gemiddelden, de grootste categorie, en wat je deze
   maand, dit jaar en in totaal bespaard hebt. Wat je bespaart met de Bonus Box en persoonlijke aanbiedingen staat er
   apart bij.
@@ -33,17 +34,22 @@ API van de AH-app, en die kan Albert Heijn op elk moment veranderen.
   van AH.
 - **Categorieën:** de hoofdcategorieën van AH, met een lijst trefwoorden voor producten die AH niet kent. Je kunt zelf
   een categorie kiezen met `albert_heijn.set_category`.
-- **Boodschappenadvies:** de integratie leert hoe vaak je elk product koopt. Eieren die je elke week haalt, worden
-  elke week geadviseerd. Eieren die je alleen in de bonus haalt, worden alleen geadviseerd als ze in de bonus zijn.
-  Een product dat je regelmatig koopt en dat nu in de bonus is en bijna op, wordt geadviseerd om in te slaan.
-  Geactiveerde Bonus Box-aanbiedingen staan er ook op.
-  Een gewoonte is een product dat je minstens vier keer kocht, minstens eens per zes weken; vier keer per jaar is geen
-  patroon. Het is nodig als ongeveer de gebruikelijke tijd tussen twee aankopen voorbij is (een vakantie ertussen telt
-  niet mee). Een product waarmee je lijkt te zijn gestopt (langer over tijd dan de gebruikelijke tijd en meer dan twee
-  weken) is geen gewoonte meer en verdwijnt van de lijst.
+- **Koopgewoontes:** een gewoonte is een product dat je minstens vier keer kocht, minstens eens per zes weken; vier
+  keer per jaar is geen patroon. De gebruikelijke tijd tussen twee aankopen is de mediaan, dus een vakantie ertussen
+  verandert die niet. Een gewoonte is vast als je het product minstens vijf keer in ongeveer dat tempo kocht. Een
+  product waarmee je lijkt te zijn gestopt (langer over tijd dan de gebruikelijke tijd en meer dan twee weken) is geen
+  gewoonte meer. Aan de kortingsregels op je bonnen ziet de integratie welke producten je alleen in de bonus koopt.
+- **Boodschappenadvies:** wat je bij je volgende bezoek moet halen:
+  - een vast product waarvan de gebruikelijke tijd (bijna) om is: eieren die je elke week haalt, elke week;
+  - een product dat je alleen in de bonus haalt, als het nu in de bonus is: die eieren alleen dan;
+  - een product dat binnen een week nodig is en nu in de bonus, zodat je kunt inslaan;
+  - de Bonus Box-aanbiedingen die je hebt geactiveerd.
+
+  Je kiest zelf welke categorieën in het advies komen: brood wel, snoep niet.
 - **Eerder gekocht:** de producten die je eerder kocht, met plaatje, prijs en of ze nu in de bonus zijn.
 - **Productgegevens:** alles wat AH van een product weet (ingrediënten, allergenen, voeding, herkomst, plaatjes).
-- **Alles is aan en uit te zetten:** kassabonnen uitlezen, boodschappenadvies en eerder gekochte producten.
+- **Alles is aan en uit te zetten:** kassabonnen uitlezen, boodschappenadvies, de categorieën in het advies en
+  eerder gekochte producten.
 
 ## Installeren
 
@@ -126,10 +132,11 @@ Open de integratie en kies *Configureren*:
 | Kassabonnen terug lezen tot | De eerste keer ook oudere bonnen lezen: alleen nieuwe, 3, 6, 12 of 24 maanden, of alles. Dat gebeurt op de achtergrond, 25 per 2 minuten. Kies je later verder terug, dan worden de ontbrekende alsnog gelezen. |
 | Boodschappenadvies | Je koopgewoontes leren en advies geven wat je moet halen. |
 | Categorieën in het advies | De categorieën waarvan producten worden geadviseerd. Laat weg waar je geen herinnering voor nodig hebt, zoals snoep. Geactiveerde Bonus Box-aanbiedingen worden altijd geadviseerd. Standaard staan ze allemaal aan. |
-| Eerder gekochte producten | De producten lezen die je eerder kocht, met plaatjes en bonus. Maakt ook de categorieën beter. |
+| Eerder gekochte producten | De producten lezen die je eerder kocht, met plaatjes en bonus. Regels op je bonnen worden eraan gekoppeld, voor hun plaatje en categorie. |
 
 Nieuwe kassabonnen worden elke 5 minuten opgehaald (alleen de nieuwste pagina van de lijst); het account (berichten,
-koopzegels, Bonus Box) elke 30 minuten, de bonus elke 3 uur en de eerder gekochte producten elke 6 uur. `albert_heijn.refresh` leest alles meteen.
+koopzegels, Bonus Box) elke 30 minuten, de bonus elke 3 uur en de eerder gekochte producten elke 6 uur.
+`albert_heijn.refresh` leest alles meteen.
 
 ## Entiteiten
 
