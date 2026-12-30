@@ -214,6 +214,52 @@
           "description": "Het productnummer van AH, bijvoorbeeld uit Eerder gekocht opvragen."
         }
       }
+    },
+    "set_product": {
+      "name": "Product koppelen",
+      "description": "Koppel een kassabonregel aan een AH-product naar keuze, voor elk AH-account. Laat het productnummer leeg om terug te gaan naar automatisch koppelen.",
+      "fields": {
+        "product": {
+          "name": "Product",
+          "description": "Het product zoals het op de kassabon staat."
+        },
+        "product_id": {
+          "name": "Productnummer",
+          "description": "Het productnummer van AH, bijvoorbeeld uit Producten zoeken of Productopties opvragen. Leeg: automatisch."
+        }
+      }
+    },
+    "search_products": {
+      "name": "Producten zoeken",
+      "description": "Zoek producten bij Albert Heijn en passende producten uit je eigen catalogus.",
+      "fields": {
+        "query": {
+          "name": "Zoekterm",
+          "description": "Een productnaam of kassabonregel om op te zoeken."
+        },
+        "previously_bought": {
+          "name": "Alleen eerder gekocht",
+          "description": "Zoek alleen binnen producten die je eerder kocht."
+        },
+        "limit": {
+          "name": "Maximaal",
+          "description": "Hoogstens zoveel producten in het antwoord."
+        }
+      }
+    },
+    "get_product_matches": {
+      "name": "Productopties opvragen",
+      "description": "Kassabonregels zonder match of met meerdere mogelijke producten, zodat je zelf de juiste kunt kiezen.",
+      "fields": {
+        "product": {
+          "name": "Product",
+          "description": "Alleen de opties voor dit kassabonproduct. Leeg: alle onbekende of twijfelgevallen."
+        },
+        "limit": {
+          "name": "Maximaal",
+          "description": "Hoogstens zoveel producten in het antwoord."
+        }
+      }
     }
   },
   "exceptions": {
@@ -237,6 +283,9 @@
     },
     "product_failed": {
       "message": "Product {product_id} kon niet worden opgehaald: {error}"
+    },
+    "search_failed": {
+      "message": "Zoeken naar {query} bij AH is mislukt: {error}"
     }
   },
   "config_subentries": {

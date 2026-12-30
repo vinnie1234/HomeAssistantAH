@@ -214,6 +214,52 @@
           "description": "The AH product number, for example from Get products bought before."
         }
       }
+    },
+    "set_product": {
+      "name": "Link product",
+      "description": "Link a receipt item to an AH product of your own choice, for every AH account. Leave the product number empty to go back to automatic matching.",
+      "fields": {
+        "product": {
+          "name": "Product",
+          "description": "The product as it is on the receipt."
+        },
+        "product_id": {
+          "name": "Product number",
+          "description": "The AH product number, for example from Search products or Get product options. Empty: automatic."
+        }
+      }
+    },
+    "search_products": {
+      "name": "Search products",
+      "description": "Search Albert Heijn products and matching products from your own catalog.",
+      "fields": {
+        "query": {
+          "name": "Search",
+          "description": "A product name or receipt line to search for."
+        },
+        "previously_bought": {
+          "name": "Only bought before",
+          "description": "Only search among the products you bought before."
+        },
+        "limit": {
+          "name": "Maximum",
+          "description": "At most this many products in the answer."
+        }
+      }
+    },
+    "get_product_matches": {
+      "name": "Get product options",
+      "description": "Receipt items with no matched product or multiple candidate products so you can choose the right one.",
+      "fields": {
+        "product": {
+          "name": "Product",
+          "description": "Only the options for this receipt item. Empty: all unmatched or ambiguous items."
+        },
+        "limit": {
+          "name": "Maximum",
+          "description": "At most this many receipt items in the answer."
+        }
+      }
     }
   },
   "exceptions": {
@@ -237,6 +283,9 @@
     },
     "product_failed": {
       "message": "Could not get product {product_id}: {error}"
+    },
+    "search_failed": {
+      "message": "Could not search AH for {query}: {error}"
     }
   },
   "config_subentries": {

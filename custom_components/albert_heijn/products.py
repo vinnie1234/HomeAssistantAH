@@ -6,7 +6,9 @@ import re
 import unicodedata
 
 # Words that say nothing about what a product is
-_NOISE = frozenset({"ah", "bonus", "de", "het", "een", "en", "van", "met", "per", "stuk", "stuks", "st", "pak", "zak"})
+_NOISE = frozenset(
+    {"ah", "alle", "bonus", "de", "het", "een", "en", "van", "met", "per", "stuk", "stuks", "st", "pak", "zak"}
+)
 # Sizes and counts: 500g, 1,5l, 6x, 12st, 0.33cl
 _SIZE = re.compile(r"\b\d+([.,]\d+)?\s*(x|g|gr|gram|kg|ml|cl|l|ltr|liter|st|stuks)?\b")
 _NON_WORD = re.compile(r"[^a-z0-9 ]+")

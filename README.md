@@ -245,6 +245,9 @@ Open the integration and choose *Configure*:
 | --- | --- |
 | `albert_heijn.refresh` | Read everything now. |
 | `albert_heijn.set_category` | Put a product in a category of your own, for every account. An empty category goes back to the automatic one. Needs *Read receipts* on. |
+| `albert_heijn.set_product` | Link a receipt item to an AH product number of your own, for every account. Leave `product_id` empty to go back to automatic matching. Needs *Read receipts* on. |
+| `albert_heijn.search_products` | Search AH products live and see matching products from your local catalog. Answers with data. |
+| `albert_heijn.get_product_matches` | List receipt items with no match or multiple candidate products (with usual price paid and options) so you can pick the right one. Answers with data. |
 | `albert_heijn.get_receipts` | The archived receipts without their lines, newest first (at most `limit`, default 100), of the household or of one person, optionally between two dates, with their count, total and savings. Answers with data. |
 | `albert_heijn.get_receipt` | One receipt with all its lines, categories and product pictures. Answers with data. |
 | `albert_heijn.get_previously_bought` | The products bought before, optionally only those in the bonus. Answers with data. |

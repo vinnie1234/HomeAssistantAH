@@ -126,14 +126,34 @@ class CategoryIndex:
     overrides: Mapping[str, str]
     # (words of the product title, the product) for each previously bought product
     catalog: tuple[tuple[frozenset[str], Product], ...]
+    # Products the user linked manually, by product key
+    product_overrides: Mapping[str, Product] = field(default_factory=dict)
+    # Product ids whose current bonus status came from a live product feed (not an old cached search)
+    live_ids: frozenset[int] = frozenset()
     # What find_product answered, by (receipt line, price paid): an analysis asks the same lines over and over
     found: dict[tuple[str, float | None], Product | None] = field(default_factory=dict, compare=False, repr=False)
 
 
-def build_index(products: Iterable[Product], overrides: Mapping[str, str]) -> CategoryIndex:
+def build_index(
+    products: Iterable[Product],
+    overrides: Mapping[str, str],
+    product_overrides: Mapping[str, Product] | None = None,
+    *,
+    cached_products: Iterable[Product] = (),
+) -> CategoryIndex:
+    by_id: dict[int, Product] = {}
+    live_ids: set[int] = set()
+    for product in products:
+        by_id[product.id] = product
+        live_ids.add(product.id)
+    for product in cached_products:
+        by_id.setdefault(product.id, product)
+    resolved_overrides = {key: by_id.get(product.id, product) for key, product in (product_overrides or {}).items()}
     return CategoryIndex(
         overrides=dict(overrides),
-        catalog=tuple((product_words(product.title), product) for product in products),
+        catalog=tuple((product_words(product.title), product) for product in by_id.values()),
+        product_overrides=resolved_overrides,
+        live_ids=frozenset(live_ids),
     )
 
 
@@ -148,23 +168,47 @@ def find_product(description: str, index: CategoryIndex, unit_price: float | Non
     Receipts abbreviate ('WALDK HALF' is 'AH Extra lang lekker waldkorn volkoren half'). When several products fit
     about as well, the one whose price is closest to what was paid for one wins.
     """
+    if (override := index.product_overrides.get(product_key(description))) is not None:
+        return override
     key = (description, unit_price)
     if key not in index.found:
         index.found[key] = _best_product(description, index, unit_price)
     return index.found[key]
 
 
-def _best_product(description: str, index: CategoryIndex, unit_price: float | None) -> Product | None:
+def find_product_candidates(
+    description: str, index: CategoryIndex, unit_price: float | None = None
+) -> tuple[Product, ...]:
+    """Every catalog product that fits a receipt line well enough, ordered best-first."""
     words = product_words(description)
     scored = [(receipt_match(words, title_words), product) for title_words, product in index.catalog]
     fitting = [(score, product) for score, product in scored if score >= CATALOG_MATCH]
     if not fitting:
-        return None
-    best = max(score for score, _product in fitting)
-    close = [(score, product) for score, product in fitting if score >= best - CATALOG_CLOSE]
+        return ()
     if unit_price is None:
-        return max(close, key=lambda item: item[0])[1]
-    return min(close, key=lambda item: (_price_gap(item[1], unit_price), -item[0]))[1]
+        fitting.sort(key=lambda item: -item[0])
+    else:
+        cutoff = max(score for score, _product in fitting) - CATALOG_CLOSE
+        # Close score matches are ranked by how well their price fits what was paid
+        fitting.sort(
+            key=lambda item: (
+                item[0] < cutoff,
+                _price_gap(item[1], unit_price) if item[0] >= cutoff else 0.0,
+                -item[0],
+            )
+        )
+    seen: set[int] = set()
+    ordered: list[Product] = []
+    for _score, product in fitting:
+        if product.id not in seen:
+            seen.add(product.id)
+            ordered.append(product)
+    return tuple(ordered)
+
+
+def _best_product(description: str, index: CategoryIndex, unit_price: float | None) -> Product | None:
+    candidates = find_product_candidates(description, index, unit_price)
+    return candidates[0] if candidates else None
 
 
 def unknown_lines(
@@ -179,7 +223,7 @@ def unknown_lines(
     for receipt in sorted(receipts, key=lambda r: r.date_time):
         for line in receipt.lines:
             key = product_key(line.description)
-            if key and line.amount > 0 and key not in searched:
+            if key and line.amount > 0 and key not in searched and key not in index.product_overrides:
                 counts[key] += 1
                 latest[key] = line
     return [

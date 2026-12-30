@@ -35,7 +35,7 @@ from .const import (
     STOCK_UP_DAYS,
 )
 from .models import Product, Promotion, Receipt
-from .products import coverage, product_key, product_words
+from .products import coverage, product_key, product_words, similarity
 
 # An offer is about a product when it names at least this share of the product's words
 PROMOTION_MATCH = 0.6
@@ -64,6 +64,8 @@ class Habit:
     usual_price: float | None
     # The product bought before it is, for its picture and its bonus of now
     product: Product | None
+    # True when `product` came from a live product list with current bonus info (not an old cached search)
+    bonus_known: bool = False
 
     @property
     def bonus_buyer(self) -> bool:
@@ -136,6 +138,7 @@ def _habit(key: str, days: list[_Day], index: CategoryIndex) -> Habit | None:
     last = days[-1]
     quantities = [day.quantity for day in days]
     unit_prices = [day.amount / day.quantity for day in days if day.quantity > 0]
+    product = find_product(last.name, index, last.amount / last.quantity if last.quantity else None)
     return Habit(
         key=key,
         name=last.name,
@@ -148,7 +151,8 @@ def _habit(key: str, days: list[_Day], index: CategoryIndex) -> Habit | None:
         bonus_share=round(sum(1 for day in days if day.discounted) / len(days), 2),
         usual_quantity=float(median(quantities)),
         usual_price=round(float(median(unit_prices)), 2) if unit_prices else None,
-        product=find_product(last.name, index, last.amount / last.quantity if last.quantity else None),
+        product=product,
+        bonus_known=product is not None and product.id in index.live_ids,
     )
 
 
@@ -167,20 +171,47 @@ def _stopped(habit: Habit, today: date) -> bool:
     return overdue > max(habit.interval_days, HABIT_STOPPED_GRACE_DAYS)
 
 
-def matching_promotion(name: str, promotions: tuple[Promotion, ...]) -> Promotion | None:
+def _brand_mismatch(product: Product, promotion: Promotion) -> bool:
+    """True when the offer explicitly names AH's own brand for a product of another brand."""
+    if not product.brand:
+        return False
+    offer_words = set(promotion.title.casefold().split())
+    product_text = f"{product.brand} {product.title}".casefold().split()
+    return "ah" in offer_words and "ah" not in product_text
+
+
+def matching_promotion(
+    name: str, promotions: tuple[Promotion, ...], product: Product | None = None
+) -> Promotion | None:
     """The offer that is most about this product, if any is enough about it."""
-    words = product_words(name)
+    if product is not None:
+        for promotion in promotions:
+            if product.id in promotion.product_ids:
+                return promotion
+    words = product_words(f"{product.brand or ''} {product.title}" if product is not None else name)
     best_score, best = 0.0, None
     for promotion in promotions:
-        score = coverage(words, product_words(f"{promotion.title} {promotion.subtitle or ''}"))
+        if product is not None and _brand_mismatch(product, promotion):
+            continue
+        title_words = product_words(promotion.title)
+        score = similarity(words, title_words)
+        if score < PROMOTION_MATCH and product is not None and product.in_bonus and title_words:
+            # When AH already says the product is in the bonus, a broader "Alle ..." offer fits too
+            offer_words = f"{promotion.title} {promotion.subtitle or ''}".casefold().split()
+            if "alle" in offer_words and coverage(title_words, words) == 1.0:
+                score = PROMOTION_MATCH
         if score > best_score:
             best_score, best = score, promotion
     return best if best_score >= PROMOTION_MATCH else None
 
 
 def _habit_advice(habit: Habit, promotions: tuple[Promotion, ...], today: date) -> Advice | None:
-    promotion = matching_promotion(habit.name, promotions)
-    in_bonus = promotion is not None or bool(habit.product and habit.product.in_bonus)
+    product = habit.product
+    if product is not None and habit.bonus_known and not product.in_bonus:
+        promotion, in_bonus = None, False
+    else:
+        promotion = matching_promotion(habit.name, promotions, product)
+        in_bonus = promotion is not None or bool(product and product.in_bonus)
     days_left = (habit.next_due - today).days
     due = habit.regular and (today - habit.last_bought).days >= habit.interval_days * DUE_SHARE
     if habit.bonus_buyer:

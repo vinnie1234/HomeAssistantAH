@@ -350,3 +350,47 @@ async def test_diagnostics_have_no_personal_data(hass: HomeAssistant, mock_clien
         assert secret not in text
     assert diagnostics["household"]["receipts"] == 6
     assert diagnostics["accounts"][0]["products"]["count"] == 2
+
+
+async def test_search_matches_and_link_product(hass: HomeAssistant, mock_client: Any) -> None:
+    small = replace(product(20, "AH Witte bollen 6st", "Bakkerij/Brood"), price_now=1.59)
+    large = replace(product(21, "AH Witte bollen 10st", "Bakkerij/Brood"), price_now=1.99)
+    spek = replace(product(221032, "Meester & Zn. Spekreepjes 300g", "Vlees"), price_now=3.49)
+    mock_client.async_previously_bought.return_value = (small, large)
+    mock_client.async_search_products.return_value = (spek,)
+    mock_client.async_product.return_value = {
+        "id": 221032,
+        "title": "Meester & Zn. Spekreepjes 300g",
+        "brand": "Meester & Zn.",
+        "category": "Vlees",
+    }
+    receipts = [receipt("w1", TODAY - timedelta(days=1), [("WITTE BOLLEN", 1.99, False), ("SPEKREEPJES", 3.49, False)])]
+    mock_client.async_receipts.side_effect = None
+    mock_client.async_receipts.return_value = summaries(receipts)
+    mock_client.async_receipt.side_effect = lambda receipt_id: receipts[0]
+
+    await setup(hass, make_entry())
+
+    matches = await respond(hass, "get_product_matches", {})
+    by_name = {item["product"]: item for item in matches["products"]}
+    assert [option["id"] for option in by_name["WITTE BOLLEN"]["options"]] == [21, 20]
+
+    search = await respond(hass, "search_products", {"query": "WITTE BOLLEN"})
+    assert [item["id"] for item in search["matches"]] == [20, 21]
+    assert [item["id"] for item in search["products"]] == [221032]
+
+    await hass.services.async_call(DOMAIN, "set_product", {"product": "WITTE BOLLEN", "product_id": 20}, blocking=True)
+    await hass.services.async_call(
+        DOMAIN, "set_product", {"product": "SPEKREEPJES", "product_id": 221032}, blocking=True
+    )
+    await hass.async_block_till_done()
+
+    one = await respond(hass, "get_receipt", {"receipt_id": "w1"})
+    assert [line["product_id"] for line in one["lines"]] == [20, 221032]
+    assert (await respond(hass, "get_product_matches", {}))["count"] == 0
+
+    # Clearing the override restores automatic matching
+    await hass.services.async_call(DOMAIN, "set_product", {"product": "WITTE BOLLEN"}, blocking=True)
+    await hass.async_block_till_done()
+    one = await respond(hass, "get_receipt", {"receipt_id": "w1"})
+    assert one["lines"][0]["product_id"] == 21

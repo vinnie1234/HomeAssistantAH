@@ -7,7 +7,9 @@ attribute cannot hold every receipt or every product.
 from __future__ import annotations
 
 import asyncio
+from collections import Counter, defaultdict
 from datetime import date
+from statistics import median
 from typing import Any
 
 from homeassistant.config_entries import ConfigEntryState
@@ -18,27 +20,42 @@ import voluptuous as vol
 
 from .api import AhError
 from .archive import merge_archives
+from .categories import (
+    DEPOSIT,
+    CategoryIndex,
+    build_index,
+    categorize,
+    find_product,
+    find_product_candidates,
+    unit_price,
+)
 from .const import (
     ATTR_CATEGORY,
     ATTR_IN_BONUS,
     ATTR_LIMIT,
     ATTR_PERSON,
+    ATTR_PREVIOUSLY_BOUGHT,
     ATTR_PRODUCT,
     ATTR_PRODUCT_ID,
+    ATTR_QUERY,
     ATTR_RECEIPT_ID,
     ATTR_SINCE,
     ATTR_UNTIL,
     DOMAIN,
     SERVICE_GET_PREVIOUSLY_BOUGHT,
     SERVICE_GET_PRODUCT,
+    SERVICE_GET_PRODUCT_MATCHES,
     SERVICE_GET_RECEIPT,
     SERVICE_GET_RECEIPTS,
     SERVICE_REFRESH,
+    SERVICE_SEARCH_PRODUCTS,
     SERVICE_SET_CATEGORY,
+    SERVICE_SET_PRODUCT,
 )
 from .coordinator import unique_products
 from .data import AccountRuntime, AhConfigEntry
-from .models import Receipt
+from .models import Product, Receipt
+from .parsing import parse_product
 from .products import product_key
 from .serialize import product_to_dict, receipt_summary_to_dict, receipt_to_dict
 
@@ -47,6 +64,26 @@ SET_CATEGORY_SCHEMA = vol.Schema(
         vol.Required(ATTR_PRODUCT): vol.All(cv.string, vol.Strip, vol.Length(min=1)),
         # Empty: back to the category the integration finds itself
         vol.Optional(ATTR_CATEGORY, default=""): vol.All(cv.string, vol.Strip),
+    }
+)
+SET_PRODUCT_SCHEMA = vol.Schema(
+    {
+        vol.Required(ATTR_PRODUCT): vol.All(cv.string, vol.Strip, vol.Length(min=1)),
+        # Empty / None: back to automatic product matching
+        vol.Optional(ATTR_PRODUCT_ID): vol.Any(None, vol.All(vol.Coerce(int), vol.Range(min=1))),
+    }
+)
+SEARCH_PRODUCTS_SCHEMA = vol.Schema(
+    {
+        vol.Required(ATTR_QUERY): vol.All(cv.string, vol.Strip, vol.Length(min=1)),
+        vol.Optional(ATTR_PREVIOUSLY_BOUGHT, default=False): cv.boolean,
+        vol.Optional(ATTR_LIMIT, default=10): vol.All(vol.Coerce(int), vol.Range(min=1, max=50)),
+    }
+)
+GET_PRODUCT_MATCHES_SCHEMA = vol.Schema(
+    {
+        vol.Optional(ATTR_PRODUCT): vol.All(cv.string, vol.Strip, vol.Length(min=1)),
+        vol.Optional(ATTR_LIMIT, default=25): vol.All(vol.Coerce(int), vol.Range(min=1, max=200)),
     }
 )
 GET_RECEIPTS_SCHEMA = vol.Schema(
@@ -102,6 +139,15 @@ def _receipts_coordinators(accounts: list[AccountRuntime]) -> list[Any]:
     return coordinators
 
 
+async def _async_refresh_households(hass: HomeAssistant) -> None:
+    """Re-analyse household coordinators immediately after a user override."""
+    households = [
+        entry.runtime_data.household for entry in _loaded_entries(hass) if entry.runtime_data.household is not None
+    ]
+    if households:
+        await asyncio.gather(*(household.async_refresh() for household in households))
+
+
 async def _async_set_category(call: ServiceCall) -> None:
     """For every account, so a product is in the same category in the whole household."""
     key = product_key(call.data[ATTR_PRODUCT])
@@ -110,6 +156,44 @@ async def _async_set_category(call: ServiceCall) -> None:
     category = call.data[ATTR_CATEGORY] or None
     coordinators = _receipts_coordinators(_accounts(call.hass))
     await asyncio.gather(*(coordinator.async_set_category(key, category) for coordinator in coordinators))
+    await _async_refresh_households(call.hass)
+
+
+async def _async_fetch_product(hass: HomeAssistant, product_id: int) -> dict[str, Any]:
+    """Fetch product details live from AH using any working account."""
+    last_error: AhError | None = None
+    for account in _accounts(hass):
+        try:
+            return await account.client.async_product(product_id)
+        except AhError as err:
+            last_error = err
+    raise HomeAssistantError(
+        translation_domain=DOMAIN,
+        translation_key="product_failed",
+        translation_placeholders={"product_id": str(product_id), "error": str(last_error)},
+    ) from last_error
+
+
+async def _async_set_product(call: ServiceCall) -> None:
+    """Link a receipt item to a specific AH product, or clear the link back to automatic matching."""
+    key = product_key(call.data[ATTR_PRODUCT])
+    if not key:
+        raise _error("no_product_words")
+    coordinators = _receipts_coordinators(_accounts(call.hass))
+    product_id: int | None = call.data.get(ATTR_PRODUCT_ID)
+    chosen: Product | None = None
+    if product_id is not None:
+        known = {
+            product.id: product
+            for account in _accounts(call.hass)
+            if account.products is not None
+            for product in account.products.data or ()
+        }
+        chosen = known.get(product_id)
+        if chosen is None:
+            chosen = parse_product(await _async_fetch_product(call.hass, product_id))
+    await asyncio.gather(*(coordinator.async_set_product(key, chosen) for coordinator in coordinators))
+    await _async_refresh_households(call.hass)
 
 
 def _receipts(accounts: list[AccountRuntime]) -> tuple[Receipt, ...]:
@@ -155,29 +239,111 @@ async def _async_get_previously_bought(call: ServiceCall) -> ServiceResponse:
     return {"count": len(ordered), "products": [product_to_dict(product) for product in ordered]}
 
 
-async def _async_get_product(call: ServiceCall) -> ServiceResponse:
-    """Everything AH has of one product, asked live with the login of any account that works."""
-    product_id = call.data[ATTR_PRODUCT_ID]
+def _household_index(hass: HomeAssistant) -> CategoryIndex:
+    """The current product/category index across all loaded accounts."""
+    for entry in _loaded_entries(hass):
+        household = entry.runtime_data.household
+        if household is not None and household.data is not None:
+            return household.data.index
+    accounts = _accounts(hass)
+    products = unique_products(
+        product for account in accounts if account.products is not None for product in account.products.data or ()
+    )
+    archive = merge_archives([account.receipts.archived for account in accounts if account.receipts is not None])
+    return build_index(products, archive.overrides, archive.product_overrides, cached_products=archive.found_products)
+
+
+async def _async_search_products(call: ServiceCall) -> ServiceResponse:
+    """Search AH products live and also return matching products from the local catalog."""
+    query: str = call.data[ATTR_QUERY]
+    previously_bought: bool = call.data[ATTR_PREVIOUSLY_BOUGHT]
+    limit: int = call.data[ATTR_LIMIT]
+    index = _household_index(call.hass)
+    matches = find_product_candidates(query, index)[:limit]
     last_error: AhError | None = None
     for account in _accounts(call.hass):
         try:
-            return {"product": await account.client.async_product(product_id)}
+            found = await account.client.async_search_products(query, previously_bought, size=limit)
+            return {
+                "query": query,
+                "count": len(found),
+                "matches": [product_to_dict(product) for product in matches],
+                "products": [product_to_dict(product) for product in found],
+            }
         except AhError as err:
             last_error = err
     raise HomeAssistantError(
         translation_domain=DOMAIN,
-        translation_key="product_failed",
-        translation_placeholders={"product_id": str(product_id), "error": str(last_error)},
+        translation_key="search_failed",
+        translation_placeholders={"query": query, "error": str(last_error)},
     ) from last_error
+
+
+async def _async_get_product_matches(call: ServiceCall) -> ServiceResponse:
+    """Receipt items with no match or multiple candidate products so the user can pick the right one."""
+    accounts = _accounts(call.hass)
+    receipts = _receipts(accounts)
+    index = _household_index(call.hass)
+    counts: Counter[str] = Counter()
+    latest: dict[str, str] = {}
+    prices: dict[str, list[float]] = defaultdict(list)
+    for receipt in sorted(receipts, key=lambda item: item.date_time):
+        for line in receipt.lines:
+            key = product_key(line.description)
+            if not key or line.amount <= 0 or categorize(line.description, index) == DEPOSIT:
+                continue
+            counts[key] += 1
+            latest[key] = line.description
+            if (paid := unit_price(line)) is not None:
+                prices[key].append(paid)
+
+    def _entry(key: str, description: str) -> dict[str, Any]:
+        usual_price = round(float(median(prices[key])), 2) if prices[key] else None
+        matched = find_product(description, index, usual_price)
+        options = find_product_candidates(description, index, usual_price)
+        return {
+            "product": description,
+            "times_bought": counts[key],
+            "usual_price": usual_price,
+            "manual": key in index.product_overrides,
+            "matched": product_to_dict(matched) if matched else None,
+            "options": [product_to_dict(option) for option in options],
+        }
+
+    target: str | None = call.data.get(ATTR_PRODUCT)
+    if target is not None:
+        key = product_key(target)
+        if not key:
+            raise _error("no_product_words")
+        items = [_entry(key, latest.get(key, target))]
+    else:
+        items = []
+        for key, _count in counts.most_common():
+            if key in index.product_overrides:
+                continue
+            entry = _entry(key, latest[key])
+            if entry["matched"] is None or len(entry["options"]) > 1:
+                items.append(entry)
+            if len(items) >= call.data[ATTR_LIMIT]:
+                break
+    return {"count": len(items), "products": items}
+
+
+async def _async_get_product(call: ServiceCall) -> ServiceResponse:
+    """Everything AH has of one product, asked live with the login of any account that works."""
+    return {"product": await _async_fetch_product(call.hass, call.data[ATTR_PRODUCT_ID])}
 
 
 def async_register_services(hass: HomeAssistant) -> None:
     hass.services.async_register(DOMAIN, SERVICE_REFRESH, _async_refresh)
     hass.services.async_register(DOMAIN, SERVICE_SET_CATEGORY, _async_set_category, schema=SET_CATEGORY_SCHEMA)
+    hass.services.async_register(DOMAIN, SERVICE_SET_PRODUCT, _async_set_product, schema=SET_PRODUCT_SCHEMA)
     for name, handler, schema in (
         (SERVICE_GET_RECEIPTS, _async_get_receipts, GET_RECEIPTS_SCHEMA),
         (SERVICE_GET_RECEIPT, _async_get_receipt, GET_RECEIPT_SCHEMA),
         (SERVICE_GET_PREVIOUSLY_BOUGHT, _async_get_previously_bought, GET_PREVIOUSLY_BOUGHT_SCHEMA),
         (SERVICE_GET_PRODUCT, _async_get_product, GET_PRODUCT_SCHEMA),
+        (SERVICE_SEARCH_PRODUCTS, _async_search_products, SEARCH_PRODUCTS_SCHEMA),
+        (SERVICE_GET_PRODUCT_MATCHES, _async_get_product_matches, GET_PRODUCT_MATCHES_SCHEMA),
     ):
         hass.services.async_register(DOMAIN, name, handler, schema=schema, supports_response=SupportsResponse.ONLY)

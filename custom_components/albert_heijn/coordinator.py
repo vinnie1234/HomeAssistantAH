@@ -233,7 +233,7 @@ def analyse(
     settings: Settings,
 ) -> Insights:
     """Pure: the spending, habits and advice of an archive, with this week's offers and activated Bonus Box offers."""
-    index = build_index((*products, *archive.found_products), archive.overrides)
+    index = build_index(products, archive.overrides, archive.product_overrides, cached_products=archive.found_products)
     habits = find_habits(archive.receipts, index, today) if settings.shopping_advice else ()
     return Insights(
         receipts=archive.receipts,
@@ -392,8 +392,10 @@ class ReceiptsCoordinator(_ReanalysingCoordinator):
     async def _async_keep(self, before: ArchiveData, after: ArchiveData) -> ArchiveData:
         """Save the archive when it changed, and use it from now on."""
         if self._archived is not None:
-            # A category set while the refresh waited on AH is newer than the copy the refresh started with
-            after = replace(after, overrides=self._archived.overrides)
+            # A category or product set while the refresh waited on AH is newer than the copy the refresh started with
+            after = replace(
+                after, overrides=self._archived.overrides, product_overrides=self._archived.product_overrides
+            )
         if after != before:
             await self._archive.async_save(after)
         self._archived = after
@@ -413,7 +415,9 @@ class ReceiptsCoordinator(_ReanalysingCoordinator):
 
     async def _search_unknown(self, data: ArchiveData) -> ArchiveData:
         """Look up a few receipt lines that match no product bought before in AH's search, and keep what was found."""
-        index = build_index((*_products(self._products), *data.found_products), data.overrides)
+        index = build_index(
+            _products(self._products), data.overrides, data.product_overrides, cached_products=data.found_products
+        )
         lines = unknown_lines(data.receipts, index, data.searched, PRODUCT_SEARCH_MIN_PURCHASES)
         searched = dict(data.searched)
         for line in lines[:PRODUCT_SEARCHES_PER_REFRESH]:
@@ -498,6 +502,16 @@ class ReceiptsCoordinator(_ReanalysingCoordinator):
         if category:
             overrides[product_key] = category
         self._archived = replace(data, overrides=overrides)
+        await self._archive.async_save(self._archived)
+        self.async_set_updated_data(await self._async_analyse())
+
+    async def async_set_product(self, product_key: str, product: Product | None) -> None:
+        """The user's linked product of a receipt item; None goes back to the automatic one."""
+        data = await self._async_load()
+        product_overrides = {key: value for key, value in data.product_overrides.items() if key != product_key}
+        if product is not None:
+            product_overrides[product_key] = product
+        self._archived = replace(data, product_overrides=product_overrides)
         await self._archive.async_save(self._archived)
         self.async_set_updated_data(await self._async_analyse())
 

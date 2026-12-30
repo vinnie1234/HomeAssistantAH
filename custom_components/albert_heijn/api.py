@@ -154,9 +154,11 @@ class AhClient:
         variables = {"input": {"previouslyBought": True, "size": PREVIOUSLY_BOUGHT_SIZE}}
         return _parse(parse_previously_bought, await self._query(queries.PREVIOUSLY_BOUGHT, variables))
 
-    async def async_search_products(self, text: str, previously_bought: bool) -> tuple[Product, ...]:
+    async def async_search_products(
+        self, text: str, previously_bought: bool, size: int = PRODUCT_SEARCH_SIZE
+    ) -> tuple[Product, ...]:
         """AH's product search, for the name of a receipt line; only among products bought before, or all of them."""
-        search: dict[str, Any] = {"query": text, "size": PRODUCT_SEARCH_SIZE}
+        search: dict[str, Any] = {"query": text, "size": size}
         if previously_bought:
             search["previouslyBought"] = True
         return _parse(parse_previously_bought, await self._query(queries.PREVIOUSLY_BOUGHT, {"input": search}))

@@ -193,3 +193,33 @@ def test_only_the_chosen_categories_are_advised() -> None:
     box = offer("box", "Haribo zakken", status="ACTIVATED")
     reasons = [item.reason for item in advise(habits, (), (box,), TODAY, settings.advises)]
     assert reasons == [REASON_DUE, REASON_BONUS_BOX]
+
+
+def test_unrelated_bonus_offer_with_shared_word_does_not_match() -> None:
+    from dataclasses import replace
+
+    meester = replace(product(221032, "Meester & Zn. Spekreepjes 300g", "Vlees"), brand="Meester & Zn.", price_now=3.49)
+    turkey_offer = offer("turkey", "AH Magere spekreepjes kalkoen")
+    # Bought 2 days ago on a weekly habit (due in 5 days, within STOCK_UP_DAYS)
+    spek = bought_on("SPEKREEPJES", [2, 9, 16, 23, 30])
+
+    # Known live product not in bonus: not advised as stock_up and no wrong bonus_title
+    live_habits = find_habits(tuple(spek), build_index((meester,), {}), TODAY)
+    assert advise(live_habits, (turkey_offer,), (), TODAY) == ()
+
+    # Cached product (bonus_known=False) and unknown product: text match still rejects the turkey offer
+    cached_habits = find_habits(tuple(spek), build_index((), {}, cached_products=(meester,)), TODAY)
+    assert advise(cached_habits, (turkey_offer,), (), TODAY) == ()
+    assert matching_promotion("SPEKREEPJES", (turkey_offer,)) is None
+    assert matching_promotion("SPEKREEPJES", (turkey_offer,), meester) is None
+
+
+def test_matching_promotion_uses_product_id_and_broad_offers() -> None:
+    from dataclasses import replace
+
+    lays = replace(product(42, "Lay's Paprika", bonus="2e halve prijs"), brand="Lay's")
+    broad = offer("lays", "Alle Lay's", "Alle varianten")
+    assert matching_promotion("LAYS PAPRIKA", (broad,), lays) == broad
+
+    by_id = replace(offer("exact", "Weekactie chips"), product_ids=(42,))
+    assert matching_promotion("CHIPS", (broad, by_id), lays) == by_id

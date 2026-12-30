@@ -26,6 +26,7 @@ def _insights_state(insights: Insights | None) -> dict[str, Any]:
         "still_to_read": insights.pending,
         "catalog_products": len(insights.index.catalog),
         "own_categories": len(insights.index.overrides),
+        "own_products": len(insights.index.product_overrides),
         "habits": len(insights.habits),
         "advice": len(insights.advice),
     }

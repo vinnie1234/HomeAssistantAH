@@ -13,6 +13,7 @@ from custom_components.albert_heijn.categories import (
     build_index,
     categorize,
     find_product,
+    find_product_candidates,
     price_fits,
     top_level,
     unknown_lines,
@@ -109,3 +110,15 @@ def test_price_fits() -> None:
 
 def test_keyword_categories_are_ahs_main_categories() -> None:
     assert set(KEYWORDS) - {DEPOSIT} <= set(CATEGORIES)
+
+
+def test_find_product_candidates_and_manual_override() -> None:
+    small = replace(product(20, "AH Witte bollen 6st"), price_now=1.59)
+    large = replace(product(21, "AH Witte bollen 10st"), price_now=1.99)
+    index = build_index((small, large), {}, {product_key("WITTE BOLLEN"): small})
+    assert [item.id for item in find_product_candidates("WITTE BOLLEN", index, 1.99)] == [21, 20]
+    assert find_product("WITTE BOLLEN", index, 1.99).id == 20
+    # Manual overrides also skip automatic search for unknown lines
+    receipts = [receipt(f"r{n}", TODAY - timedelta(days=n), [("MAALTIJD", 6.49, False)]) for n in (1, 8)]
+    manual = build_index((), {}, {product_key("MAALTIJD"): large})
+    assert unknown_lines(receipts, manual, {}, 2) == []

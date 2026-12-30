@@ -29,6 +29,8 @@ class ArchiveData:
     history_done: str | None = None
     # Categories the user set, by product key
     overrides: dict[str, str] = field(default_factory=dict)
+    # Products the user linked manually, by product key
+    product_overrides: dict[str, Product] = field(default_factory=dict)
     # Receipt lines looked up in AH's search, by product key: the product found, or None when none fitted
     searched: dict[str, Product | None] = field(default_factory=dict)
     # Receipts AH sends that do not read as expected: not asked again until a new list version
@@ -101,6 +103,7 @@ def archive_to_dict(data: ArchiveData) -> dict[str, Any]:
         "started": data.started.isoformat() if data.started else None,
         "history_done": data.history_done,
         "overrides": data.overrides,
+        "product_overrides": {key: _product_to_dict(product) for key, product in data.product_overrides.items()},
         "searched": {key: _product_to_dict(product) if product else None for key, product in data.searched.items()},
         "unreadable": sorted(data.unreadable),
     }
@@ -114,6 +117,7 @@ def archive_from_dict(raw: dict[str, Any]) -> ArchiveData:
         started=datetime.fromisoformat(started) if started else None,
         history_done=raw.get("history_done"),
         overrides=dict(raw.get("overrides") or {}),
+        product_overrides={key: _product_from_dict(item) for key, item in (raw.get("product_overrides") or {}).items()},
         searched={key: _product_from_dict(item) if item else None for key, item in (raw.get("searched") or {}).items()},
         unreadable=frozenset(raw.get("unreadable") or ()),
     )
@@ -196,9 +200,14 @@ def merge_archives(archives: list[ArchiveData]) -> ArchiveData:
     by_id = {receipt.id: receipt for data in archives for receipt in data.receipts}
     pending = {summary.id: summary for data in archives for summary in data.pending if summary.id not in by_id}
     overrides = {key: category for data in archives for key, category in data.overrides.items()}
+    product_overrides = {key: product for data in archives for key, product in data.product_overrides.items()}
     searched = {key: product for data in archives for key, product in data.searched.items() if product is not None}
     return ArchiveData(
-        receipts=_newest_first(by_id), pending=_newest_first(pending), overrides=overrides, searched=searched
+        receipts=_newest_first(by_id),
+        pending=_newest_first(pending),
+        overrides=overrides,
+        product_overrides=product_overrides,
+        searched=searched,
     )
 
 

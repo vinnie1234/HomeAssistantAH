@@ -138,6 +138,7 @@ def habit_to_dict(habit: Habit) -> dict[str, Any]:
         "next_due": habit.next_due.isoformat(),
         "usual_quantity": habit.usual_quantity,
         "usual_price": habit.usual_price,
+        "product_id": habit.product.id if habit.product else None,
         "image": habit.product.image_url if habit.product else None,
         "in_bonus": bool(habit.product and habit.product.in_bonus),
     }

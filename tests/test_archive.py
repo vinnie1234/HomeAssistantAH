@@ -28,6 +28,7 @@ def test_archive_round_trip() -> None:
         started=datetime(2026, 1, 1, 10, 0).astimezone(),
         history_done="12",
         overrides={"eieren scharrel": "Ontbijt"},
+        product_overrides={"spekreepjes": product(221032, "Meester & Zn. Spekreepjes 300g", "Vlees")},
         searched={"half waldk": product(10, "AH Waldkorn volkoren half", "Bakkerij/Brood"), "maaltijd": None},
         unreadable=frozenset({"odd"}),
     )
@@ -66,11 +67,12 @@ def test_old_receipts_are_kept() -> None:
 
 def test_a_receipt_of_two_accounts_counts_once() -> None:
     shared = weekly_receipts()
-    first = ArchiveData(receipts=tuple(shared), overrides={"a": "A"})
+    first = ArchiveData(receipts=tuple(shared), overrides={"a": "A"}, product_overrides={"a": product(1, "A")})
     second = ArchiveData(receipts=tuple(shared[:3]) + tuple(weekly_receipts(prefix="other")), overrides={"b": "B"})
     merged = merge_archives([first, second])
     assert len(merged.receipts) == 12
     assert merged.overrides == {"a": "A", "b": "B"}
+    assert list(merged.product_overrides) == ["a"]
     assert [r.date_time for r in merged.receipts] == sorted((r.date_time for r in merged.receipts), reverse=True)
 
 
