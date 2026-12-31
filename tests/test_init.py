@@ -432,6 +432,6 @@ async def test_selected_personal_details_appear_on_account_sensor(hass: HomeAssi
     await setup(hass, make_entry(options={"personal_details": ["phone", "address"]}))
     attrs = hass.states.get(f"{SAM}_account").attributes
     assert attrs["phone"] == "0600000000"
-    assert attrs["address"] == "Teststraat 1, 1000AB Testdorp"
+    assert attrs["address"] == "Teststraat 1, 1000AA Testdorp"
     assert "email" not in attrs
     assert "date_of_birth" not in attrs
