@@ -91,6 +91,9 @@ CONF_SHOPPING_ADVICE = "shopping_advice"
 CONF_PREVIOUSLY_BOUGHT = "previously_bought"
 # The categories of which products are advised; without the option all of them are
 CONF_ADVICE_CATEGORIES = "advice_categories"
+# Personal details optionally exposed on the account sensor; off by default
+CONF_PERSONAL_DETAILS = "personal_details"
+PERSONAL_DETAIL_CHOICES = ("email", "phone", "address", "date_of_birth")
 # How far back the receipts are read when an account is added: "none", a number of months, or "all"
 CONF_HISTORY = "history"
 HISTORY_NONE = "none"
@@ -100,6 +103,7 @@ DEFAULT_OPTIONS = {
     CONF_READ_RECEIPTS: True,
     CONF_SHOPPING_ADVICE: True,
     CONF_PREVIOUSLY_BOUGHT: True,
+    CONF_PERSONAL_DETAILS: (),
     CONF_HISTORY: "12",
 }
 

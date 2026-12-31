@@ -3,7 +3,8 @@
 from __future__ import annotations
 
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
+from functools import partial
 from typing import Any
 
 from homeassistant.components.sensor import SensorDeviceClass, SensorEntity, SensorEntityDescription
@@ -39,7 +40,10 @@ EURO = "EUR"
 # Lists and personal details stay out of the recorder: they are large, and they are nobody's history but the user's
 UNRECORDED = frozenset(
     {
+        "email",
         "phone",
+        "address",
+        "date_of_birth",
         "airmiles_card",
         "gall_card",
         "messages",
@@ -80,9 +84,16 @@ def _money(description: AhSensorDescription) -> AhSensorDescription:
     )
 
 
-def _member_attrs(data: AccountData) -> dict[str, Any]:
+def _member_attrs(data: AccountData, personal_details: frozenset[str] = frozenset()) -> dict[str, Any]:
     member = data.member
+    optional = {
+        "email": member.email,
+        "phone": member.phone,
+        "address": member.address.line if member.address else None,
+        "date_of_birth": member.date_of_birth,
+    }
     return {
+        **{key: value for key, value in optional.items() if key in personal_details},
         "gender": member.gender,
         "family_size": member.family_size,
         "memberships": list(member.memberships),
@@ -347,11 +358,23 @@ class AhSensor[DataT](AhEntity, SensorEntity):
         return attributes or None
 
 
+def _account_sensors(personal_details: frozenset[str]) -> tuple[AhSensorDescription[AccountData], ...]:
+    if not personal_details:
+        return ACCOUNT_SENSORS
+    return tuple(
+        replace(description, attrs_fn=partial(_member_attrs, personal_details=personal_details))
+        if description.key == "member"
+        else description
+        for description in ACCOUNT_SENSORS
+    )
+
+
 async def async_setup_entry(
     hass: HomeAssistant, entry: AhConfigEntry, async_add_entities: AddConfigEntryEntitiesCallback
 ) -> None:
     runtime = entry.runtime_data
     insight_sensors = _insight_sensors(runtime.settings.shopping_advice)
+    account_sensors = _account_sensors(runtime.settings.personal_details)
     household = household_device(entry)
     entities: list[AhSensor] = [
         AhSensor(runtime.bonus, household, entry.entry_id, description) for description in BONUS_SENSORS
@@ -366,7 +389,7 @@ async def async_setup_entry(
         device = account_device(hass, entry, account)
         owner, person = account.member_id, account.person
         own: list[AhSensor] = [
-            AhSensor(account.account, device, owner, description, person) for description in ACCOUNT_SENSORS
+            AhSensor(account.account, device, owner, description, person) for description in account_sensors
         ]
         if account.products is not None:
             own.extend(AhSensor(account.products, device, owner, d, person) for d in PRODUCT_SENSORS)

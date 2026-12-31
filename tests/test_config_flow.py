@@ -23,6 +23,7 @@ OPTIONS = {
     "shopping_advice": False,
     "advice_categories": ["Bakkerij", "Zuivel, eieren"],
     "previously_bought": True,
+    "personal_details": ["email", "address"],
 }
 
 
@@ -225,3 +226,4 @@ async def test_options(hass: HomeAssistant, mock_client: Any) -> None:
     # Reloaded with the new options: no advice
     assert not entry.runtime_data.settings.shopping_advice
     assert hass.states.get("sensor.albert_heijn_huishouden_shopping_advice") is None
+    assert entry.runtime_data.settings.personal_details == frozenset({"email", "address"})

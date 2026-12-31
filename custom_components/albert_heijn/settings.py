@@ -11,6 +11,7 @@ from .categories import CATEGORIES
 from .const import (
     CONF_ADVICE_CATEGORIES,
     CONF_HISTORY,
+    CONF_PERSONAL_DETAILS,
     CONF_PREVIOUSLY_BOUGHT,
     CONF_READ_RECEIPTS,
     CONF_SHOPPING_ADVICE,
@@ -18,6 +19,7 @@ from .const import (
     HISTORY_ALL,
     HISTORY_CHOICES,
     HISTORY_NONE,
+    PERSONAL_DETAIL_CHOICES,
 )
 
 
@@ -30,6 +32,8 @@ class Settings:
     history: str
     # The categories of which products are advised from habits; a category AH adds later is advised too
     advice_categories: frozenset[str] = frozenset(CATEGORIES)
+    # Personal account details the user opted to expose on the account sensor
+    personal_details: frozenset[str] = frozenset()
 
     def advises(self, category: str | None) -> bool:
         return category not in CATEGORIES or category in self.advice_categories
@@ -69,4 +73,7 @@ def settings_from_options(options: Mapping[str, Any]) -> Settings:
         previously_bought=bool(merged[CONF_PREVIOUSLY_BOUGHT]),
         history=history,
         advice_categories=frozenset(merged.get(CONF_ADVICE_CATEGORIES, CATEGORIES)),
+        personal_details=frozenset(
+            detail for detail in merged.get(CONF_PERSONAL_DETAILS, ()) if detail in PERSONAL_DETAIL_CHOICES
+        ),
     )

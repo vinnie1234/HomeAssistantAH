@@ -43,14 +43,16 @@
           "history": "Read receipts back to",
           "shopping_advice": "Shopping advice",
           "advice_categories": "Categories in the advice",
-          "previously_bought": "Products bought before"
+          "previously_bought": "Products bought before",
+          "personal_details": "Personal details on account sensor"
         },
         "data_description": {
           "read_receipts": "Read every receipt line by line: spending, savings, categories and your receipt archive.",
           "history": "The first time, read older receipts too, back this far. They are read in batches in the background.",
           "shopping_advice": "Learn your shopping habits and advise what to buy, with this week's bonus.",
           "advice_categories": "Products of these categories are advised when they are due or in the bonus. Leave out what needs no reminder, such as sweets. Activated Bonus Box offers are always advised.",
-          "previously_bought": "Read the products you bought before, with pictures, price and whether they are in the bonus."
+          "previously_bought": "Read the products you bought before, with pictures, price and whether they are in the bonus.",
+          "personal_details": "Optional. Selected details are added as attributes to the Account sensor (readable by every Home Assistant user; kept out of the recorder)."
         }
       }
     },
@@ -357,14 +359,16 @@
           "history": "Read receipts back to",
           "shopping_advice": "Shopping advice",
           "advice_categories": "Categories in the advice",
-          "previously_bought": "Products bought before"
+          "previously_bought": "Products bought before",
+          "personal_details": "Personal details on account sensor"
         },
         "data_description": {
           "read_receipts": "Read every receipt line by line: spending, savings, categories and your receipt archive.",
           "history": "The first time, read older receipts too, back this far. They are read in batches in the background.",
           "shopping_advice": "Learn your shopping habits and advise what to buy, with this week's bonus.",
           "advice_categories": "Products of these categories are advised when they are due or in the bonus. Leave out what needs no reminder, such as sweets. Activated Bonus Box offers are always advised.",
-          "previously_bought": "Read the products you bought before, with pictures, price and whether they are in the bonus."
+          "previously_bought": "Read the products you bought before, with pictures, price and whether they are in the bonus.",
+          "personal_details": "Optional. Selected details are added as attributes to the Account sensor (readable by every Home Assistant user; kept out of the recorder)."
         }
       }
     }
@@ -378,6 +382,14 @@
         "12": "1 year",
         "24": "2 years",
         "all": "Everything there is"
+      }
+    },
+    "personal_details": {
+      "options": {
+        "email": "Email address",
+        "phone": "Phone number",
+        "address": "Address",
+        "date_of_birth": "Date of birth"
       }
     }
   }

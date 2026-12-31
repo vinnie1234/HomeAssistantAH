@@ -13,8 +13,17 @@ ADDED = date(2026, 12, 1)
 
 def test_defaults() -> None:
     assert settings_from_options({}) == Settings(
-        read_receipts=True, shopping_advice=True, previously_bought=True, history="12"
+        read_receipts=True,
+        shopping_advice=True,
+        previously_bought=True,
+        history="12",
+        personal_details=frozenset(),
     )
+
+
+def test_personal_details_filters_unknown() -> None:
+    settings = settings_from_options({"personal_details": ["email", "phone", "unknown"]})
+    assert settings.personal_details == frozenset({"email", "phone"})
 
 
 @pytest.mark.parametrize(

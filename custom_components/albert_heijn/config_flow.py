@@ -46,6 +46,7 @@ from .const import (
     CONF_LOGIN_TOKEN,
     CONF_MEMBER_ID,
     CONF_PERSON,
+    CONF_PERSONAL_DETAILS,
     CONF_PREVIOUSLY_BOUGHT,
     CONF_READ_RECEIPTS,
     CONF_SHOPPING_ADVICE,
@@ -54,6 +55,7 @@ from .const import (
     HISTORY_CHOICES,
     LOGIN_SNIPPET,
     LOGIN_URL,
+    PERSONAL_DETAIL_CHOICES,
     SUBENTRY_ACCOUNT,
 )
 from .models import AhTokens, Member
@@ -88,6 +90,14 @@ def _options_schema(current: Mapping[str, Any]) -> vol.Schema:
     advice_categories = SelectSelector(
         SelectSelectorConfig(options=list(CATEGORIES), multiple=True, mode=SelectSelectorMode.DROPDOWN)
     )
+    personal_details = SelectSelector(
+        SelectSelectorConfig(
+            options=list(PERSONAL_DETAIL_CHOICES),
+            multiple=True,
+            mode=SelectSelectorMode.DROPDOWN,
+            translation_key="personal_details",
+        )
+    )
     return vol.Schema(
         {
             vol.Required(CONF_READ_RECEIPTS, default=values[CONF_READ_RECEIPTS]): BooleanSelector(),
@@ -97,6 +107,7 @@ def _options_schema(current: Mapping[str, Any]) -> vol.Schema:
                 CONF_ADVICE_CATEGORIES, default=list(values.get(CONF_ADVICE_CATEGORIES, CATEGORIES))
             ): advice_categories,
             vol.Required(CONF_PREVIOUSLY_BOUGHT, default=values[CONF_PREVIOUSLY_BOUGHT]): BooleanSelector(),
+            vol.Optional(CONF_PERSONAL_DETAILS, default=list(values.get(CONF_PERSONAL_DETAILS, ()))): personal_details,
         }
     )
 
