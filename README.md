@@ -28,9 +28,9 @@ which Albert Heijn can change at any time.
   accounts (a shared bonus card) counts once.
 - **Bonus:** the bonus week and every offer of the week, with label, price, picture and link.
 - **Bonus Box:** your personal offers and the ones you activated.
-- **Account:** name, contact details, bonus card, Air Miles card, AH Premium, unread messages, koopzegels with
-  booklets, interest and payout, and your favourite store with its opening hours. A binary sensor says whether the
-  store is open now.
+- **Account:** name, bonus card, Air Miles card, AH Premium, unread messages, koopzegels with
+  booklets, interest and payout, and your favourite store with its opening hours (plus optional personal details you
+  choose in the options). A binary sensor says whether the store is open now.
 - **Receipts:** every receipt is read line by line and kept in an archive in Home Assistant, for as
   long as the account is in the integration. A new receipt is there within 5 minutes of AH listing it, which is
   usually right after paying. The first time, it can also read older receipts, as far back as
@@ -127,6 +127,7 @@ habits, products, months, categories, opening hours) are not recorded in the his
 | Top category this month | The totals per category of this month and of the last 90 days |
 | Receipts | `still_to_read` (receipts in the background queue) and the date of the first receipt |
 | Koopzegels | Full booklets, stamps in the booklet, interest, payout and the last transactions |
+| Account | Gender, family size, memberships, business, and any personal details you opt in to (`email`, `phone`, `address`, `date_of_birth`; none by default) |
 | Favourite store | Store id, phone, location, today's hours, the opening hours of the coming two weeks and the services |
 | Unread messages | The number of urgent unread messages, and the last 20 messages with their title and date |
 | Bought before, in the bonus | The products (at most 50) with picture, price and bonus, and how many products you bought before |
@@ -236,6 +237,7 @@ Open the integration and choose *Configure*:
 | Shopping advice | Learn your habits and advise what to buy. |
 | Categories in the advice | The categories whose products are advised. Leave out what needs no reminder, such as sweets. Activated Bonus Box offers are always advised. All of them by default. |
 | Products bought before | Read the products you bought before, with pictures and bonus. Receipt lines are matched to them, for their picture and category. |
+| Personal details on account sensor | Optional multi-select (`email`, `phone`, `address`, `date_of_birth`) to expose on the Account sensor. None by default; selected details are readable by every Home Assistant user and kept out of the recorder. |
 
 ---
 
