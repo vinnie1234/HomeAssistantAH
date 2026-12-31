@@ -19,7 +19,7 @@ from homeassistant.helpers import config_validation as cv
 import voluptuous as vol
 
 from .api import AhError
-from .archive import merge_archives
+from .archive import ArchiveData, merge_archives
 from .categories import (
     DEPOSIT,
     CategoryIndex,
@@ -239,55 +239,40 @@ async def _async_get_previously_bought(call: ServiceCall) -> ServiceResponse:
     return {"count": len(ordered), "products": [product_to_dict(product) for product in ordered]}
 
 
-def _household_index(hass: HomeAssistant) -> CategoryIndex:
-    """The current product/category index across all loaded accounts."""
-    for entry in _loaded_entries(hass):
-        household = entry.runtime_data.household
-        if household is not None and household.data is not None:
-            return household.data.index
-    accounts = _accounts(hass)
+def _catalog_inputs(accounts: list[AccountRuntime]) -> tuple[list[ArchiveData], tuple[Product, ...]]:
+    archives = [account.receipts.archived for account in accounts if account.receipts is not None]
     products = unique_products(
         product for account in accounts if account.products is not None for product in account.products.data or ()
     )
-    archive = merge_archives([account.receipts.archived for account in accounts if account.receipts is not None])
-    return build_index(products, archive.overrides, archive.product_overrides, cached_products=archive.found_products)
+    return archives, products
 
 
-async def _async_search_products(call: ServiceCall) -> ServiceResponse:
-    """Search AH products live and also return matching products from the local catalog."""
-    query: str = call.data[ATTR_QUERY]
-    previously_bought: bool = call.data[ATTR_PREVIOUSLY_BOUGHT]
-    limit: int = call.data[ATTR_LIMIT]
-    index = _household_index(call.hass)
-    matches = find_product_candidates(query, index)[:limit]
-    last_error: AhError | None = None
-    for account in _accounts(call.hass):
-        try:
-            found = await account.client.async_search_products(query, previously_bought, size=limit)
-            return {
-                "query": query,
-                "count": len(found),
-                "matches": [product_to_dict(product) for product in matches],
-                "products": [product_to_dict(product) for product in found],
-            }
-        except AhError as err:
-            last_error = err
-    raise HomeAssistantError(
-        translation_domain=DOMAIN,
-        translation_key="search_failed",
-        translation_placeholders={"query": query, "error": str(last_error)},
-    ) from last_error
+def _household_index(archives: list[ArchiveData], products: tuple[Product, ...]) -> tuple[ArchiveData, CategoryIndex]:
+    archive = merge_archives(archives)
+    index = build_index(products, archive.overrides, archive.product_overrides, cached_products=archive.found_products)
+    return archive, index
 
 
-async def _async_get_product_matches(call: ServiceCall) -> ServiceResponse:
-    """Receipt items with no match or multiple candidate products so the user can pick the right one."""
-    accounts = _accounts(call.hass)
-    receipts = _receipts(accounts)
-    index = _household_index(call.hass)
+def _search_local_products(
+    query: str, limit: int, archives: list[ArchiveData], products: tuple[Product, ...]
+) -> list[dict[str, Any]]:
+    """Find matching catalog products off the event loop."""
+    _archive, index = _household_index(archives, products)
+    return [product_to_dict(product) for product in find_product_candidates(query, index)[:limit]]
+
+
+def _product_matches(
+    archives: list[ArchiveData],
+    products: tuple[Product, ...],
+    target: str | None,
+    limit: int,
+) -> ServiceResponse:
+    """Build the receipt item match overview off the event loop."""
+    archive, index = _household_index(archives, products)
     counts: Counter[str] = Counter()
     latest: dict[str, str] = {}
     prices: dict[str, list[float]] = defaultdict(list)
-    for receipt in sorted(receipts, key=lambda item: item.date_time):
+    for receipt in sorted(archive.receipts, key=lambda item: item.date_time):
         for line in receipt.lines:
             key = product_key(line.description)
             if not key or line.amount <= 0 or categorize(line.description, index) == DEPOSIT:
@@ -310,11 +295,8 @@ async def _async_get_product_matches(call: ServiceCall) -> ServiceResponse:
             "options": [product_to_dict(option) for option in options],
         }
 
-    target: str | None = call.data.get(ATTR_PRODUCT)
     if target is not None:
         key = product_key(target)
-        if not key:
-            raise _error("no_product_words")
         items = [_entry(key, latest.get(key, target))]
     else:
         items = []
@@ -324,9 +306,47 @@ async def _async_get_product_matches(call: ServiceCall) -> ServiceResponse:
             entry = _entry(key, latest[key])
             if entry["matched"] is None or len(entry["options"]) > 1:
                 items.append(entry)
-            if len(items) >= call.data[ATTR_LIMIT]:
+            if len(items) >= limit:
                 break
     return {"count": len(items), "products": items}
+
+
+async def _async_search_products(call: ServiceCall) -> ServiceResponse:
+    """Search AH products live and also return matching products from the local catalog."""
+    query: str = call.data[ATTR_QUERY]
+    previously_bought: bool = call.data[ATTR_PREVIOUSLY_BOUGHT]
+    limit: int = call.data[ATTR_LIMIT]
+    accounts = _accounts(call.hass)
+    archives, products = _catalog_inputs(accounts)
+    matches = await call.hass.async_add_executor_job(_search_local_products, query, limit, archives, products)
+    last_error: AhError | None = None
+    for account in accounts:
+        try:
+            found = await account.client.async_search_products(query, previously_bought, size=limit)
+            return {
+                "query": query,
+                "count": len(found),
+                "matches": matches,
+                "products": [product_to_dict(product) for product in found],
+            }
+        except AhError as err:
+            last_error = err
+    raise HomeAssistantError(
+        translation_domain=DOMAIN,
+        translation_key="search_failed",
+        translation_placeholders={"query": query, "error": str(last_error)},
+    ) from last_error
+
+
+async def _async_get_product_matches(call: ServiceCall) -> ServiceResponse:
+    """Receipt items with no match or multiple candidate products so the user can pick the right one."""
+    accounts = _accounts(call.hass)
+    _receipts_coordinators(accounts)
+    target: str | None = call.data.get(ATTR_PRODUCT)
+    if target is not None and not product_key(target):
+        raise _error("no_product_words")
+    archives, products = _catalog_inputs(accounts)
+    return await call.hass.async_add_executor_job(_product_matches, archives, products, target, call.data[ATTR_LIMIT])
 
 
 async def _async_get_product(call: ServiceCall) -> ServiceResponse:

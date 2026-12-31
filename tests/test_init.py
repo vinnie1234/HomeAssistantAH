@@ -5,7 +5,9 @@ from __future__ import annotations
 import asyncio
 from dataclasses import replace
 from datetime import datetime, timedelta
+import threading
 from typing import Any
+from unittest.mock import patch
 
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.core import HomeAssistant
@@ -53,7 +55,10 @@ async def test_sensors(hass: HomeAssistant, mock_client: Any) -> None:
     await setup(hass, make_entry([account_subentry(person="person.sam")]))
 
     assert hass.states.get(f"{SAM}_account").state == "Sam Tester"
-    assert hass.states.get(f"{SAM}_account").attributes["person"] == "person.sam"
+    account_attrs = hass.states.get(f"{SAM}_account").attributes
+    assert account_attrs["person"] == "person.sam"
+    for secret_attr in ("email", "phone", "address", "date_of_birth"):
+        assert secret_attr not in account_attrs
     assert hass.states.get(f"{SAM}_bonus_card").state == "2620000000001"
     assert hass.states.get(f"{SAM}_unread_messages").state == "2"
     assert hass.states.get(f"{SAM}_koopzegels").state == "530"
@@ -394,3 +399,30 @@ async def test_search_matches_and_link_product(hass: HomeAssistant, mock_client:
     await hass.async_block_till_done()
     one = await respond(hass, "get_receipt", {"receipt_id": "w1"})
     assert one["lines"][0]["product_id"] == 21
+
+
+async def test_product_matching_runs_off_the_event_loop(hass: HomeAssistant, mock_client: Any) -> None:
+    from custom_components.albert_heijn import categories
+
+    threads: dict[str, list[bool]] = {"unknown": [], "matches": []}
+    orig_unknown = categories.unknown_lines
+    orig_candidates = categories.find_product_candidates
+
+    def _track_unknown(*args: Any, **kwargs: Any) -> Any:
+        threads["unknown"].append(threading.current_thread() is threading.main_thread())
+        return orig_unknown(*args, **kwargs)
+
+    def _track_candidates(*args: Any, **kwargs: Any) -> Any:
+        threads["matches"].append(threading.current_thread() is threading.main_thread())
+        return orig_candidates(*args, **kwargs)
+
+    with (
+        patch("custom_components.albert_heijn.coordinator.unknown_lines", side_effect=_track_unknown),
+        patch("custom_components.albert_heijn.services.find_product_candidates", side_effect=_track_candidates),
+    ):
+        await setup(hass, make_entry())
+        await respond(hass, "get_product_matches", {})
+        await respond(hass, "search_products", {"query": "eieren"})
+
+    assert threads["unknown"] and all(not on_main for on_main in threads["unknown"])
+    assert threads["matches"] and all(not on_main for on_main in threads["matches"])

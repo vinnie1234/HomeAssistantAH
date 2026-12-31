@@ -39,10 +39,7 @@ EURO = "EUR"
 # Lists and personal details stay out of the recorder: they are large, and they are nobody's history but the user's
 UNRECORDED = frozenset(
     {
-        "email",
         "phone",
-        "address",
-        "date_of_birth",
         "airmiles_card",
         "gall_card",
         "messages",
@@ -86,10 +83,6 @@ def _money(description: AhSensorDescription) -> AhSensorDescription:
 def _member_attrs(data: AccountData) -> dict[str, Any]:
     member = data.member
     return {
-        "email": member.email,
-        "phone": member.phone,
-        "address": member.address.line if member.address else None,
-        "date_of_birth": member.date_of_birth,
         "gender": member.gender,
         "family_size": member.family_size,
         "memberships": list(member.memberships),

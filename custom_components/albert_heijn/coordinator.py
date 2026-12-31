@@ -335,6 +335,14 @@ def _products(products: ProductsCoordinator | None) -> tuple[Product, ...]:
     return products.data if products is not None and products.data else ()
 
 
+def _unknown_to_search(data: ArchiveData, products: tuple[Product, ...]) -> list[ReceiptLine]:
+    """Unlinked receipt lines to look up next in AH's search, built off the event loop."""
+    index = build_index(products, data.overrides, data.product_overrides, cached_products=data.found_products)
+    return unknown_lines(data.receipts, index, data.searched, PRODUCT_SEARCH_MIN_PURCHASES)[
+        :PRODUCT_SEARCHES_PER_REFRESH
+    ]
+
+
 class ReceiptsCoordinator(_ReanalysingCoordinator):
     """Reads the receipts of one account into its archive and analyses it.
 
@@ -415,12 +423,11 @@ class ReceiptsCoordinator(_ReanalysingCoordinator):
 
     async def _search_unknown(self, data: ArchiveData) -> ArchiveData:
         """Look up a few receipt lines that match no product bought before in AH's search, and keep what was found."""
-        index = build_index(
-            _products(self._products), data.overrides, data.product_overrides, cached_products=data.found_products
-        )
-        lines = unknown_lines(data.receipts, index, data.searched, PRODUCT_SEARCH_MIN_PURCHASES)
+        if not data.receipts:
+            return data
+        lines = await self.hass.async_add_executor_job(_unknown_to_search, data, _products(self._products))
         searched = dict(data.searched)
-        for line in lines[:PRODUCT_SEARCHES_PER_REFRESH]:
+        for line in lines:
             try:
                 searched[product_key(line.description)] = await self._search(line)
             except AhAuthError:
